@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Frontend.Ajax;
+using HypnoTech.Frontend.Controllers;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
@@ -17,6 +19,25 @@ namespace HypnoTech.Demo.IntegrationTests;
 
 public sealed class FrontendAsyncTests
 {
+    [Fact]
+    public void AjaxPartialView_negotiates_on_header_presence_and_keeps_the_view_and_model()
+    {
+        var controller = new TestController { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
+        controller.Response.Headers.Vary = "Accept-Encoding";
+        var model = new object();
+        var full = Assert.IsType<ViewResult>(controller.AjaxPartialView(model, "Stories"));
+        Assert.Equal("Stories", full.ViewName);
+        Assert.Same(model, full.Model);
+
+        controller.Request.Headers["X-Partial-Request"] = "";
+        var partial = Assert.IsType<AjaxPartialViewResult>(controller.AjaxPartialView(model, "Stories"));
+        Assert.Same(model, controller.ViewData.Model);
+        Assert.Equal(true, controller.ViewData["IsPartial"]);
+        Assert.Equal(["Accept-Encoding", "X-Partial-Request"], controller.Response.Headers.GetCommaSeparatedValues("Vary"));
+        Assert.Equal(200, partial.StatusCode);
+        Assert.Equal(404, new AjaxPartialViewResult(controller, "NotFound").StatusCode);
+    }
+
     [Fact]
     public async Task ExecuteAsync_writes_partial_json_without_synchronous_writer_calls()
     {
@@ -50,6 +71,9 @@ public sealed class FrontendAsyncTests
         httpContext.Response.Body.Position = 0;
         using var reader = new StreamReader(httpContext.Response.Body, Encoding.UTF8);
         var json = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        using var payload = JsonDocument.Parse(json);
+        Assert.Equal(["html", "title", "script", "description", "canonicalUrl"],
+            System.Linq.Enumerable.Select(payload.RootElement.EnumerateObject(), field => field.Name));
         Assert.Contains("\"canonicalUrl\":\"https://example.test/stories\"", json);
     }
 
@@ -59,7 +83,7 @@ public sealed class FrontendAsyncTests
             new RejectingSyncTextWriter();
     }
 
-    private sealed class TestController : Controller
+    private sealed class TestController : SpaController
     {
     }
 

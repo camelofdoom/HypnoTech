@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 namespace HypnoTech.Ecommerce.Frontend.Controllers
 {
     // Checkout is an intentional full-document boundary and must not inherit SpaController.
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public class CheckoutController : Controller
     {
         private readonly ICheckoutService _checkoutService;
@@ -18,7 +19,6 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             _checkoutService = checkoutService;
         }
 
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Index()
         {
             return View(await _checkoutService.GetCheckoutAsync(TempData["StripeRetry"] as string, HttpContext.RequestAborted));
@@ -52,7 +52,6 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [SkipStatusCodePages]
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> PayWithStripe(CheckoutSummary summary, PostageAddress address)
         {
             return Ok(await _checkoutService.PayWithStripeAsync(summary, address, HttpContext.RequestAborted));
@@ -72,7 +71,6 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
 
         [HttpGet]
         [SkipStatusCodePages]
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> StripeReturn([FromQuery(Name = "session_id")] string sessionId)
         {
             var result = await _checkoutService.GetStripeReturnAsync(sessionId, HttpContext.RequestAborted);

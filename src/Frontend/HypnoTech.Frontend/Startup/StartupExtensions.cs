@@ -1,6 +1,8 @@
+using System;
 using HypnoTech.Common.Services;
 using HypnoTech.Common.StaticWebAssets;
 using HypnoTech.Frontend.Ajax;
+using HypnoTech.Frontend.Metadata;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -19,6 +21,14 @@ namespace HypnoTech.Frontend.Startup
 {
     public static class StartupExtensions
     {
+        public static IServiceCollection AddPageMetadata(this IServiceCollection services, Action<PageMetadataOptions> configure)
+        {
+            services.Configure(configure);
+            services.TryAddSingleton<PublicUrls>();
+            services.TryAddSingleton<PageMetadataResolver>();
+            return services;
+        }
+
         public static void UseHypnoTech(this IServiceCollection services, IWebHostEnvironment env)
         {
             services.AddTransient<IUploadedFilesService, UploadedFilesService>();

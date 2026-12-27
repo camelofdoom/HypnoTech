@@ -54,6 +54,16 @@ namespace HypnoTech.Frontend.Ajax
                 response.StatusCode = result.StatusCode.Value;
             }
 
+            if (result.Metadata is { } metadata)
+            {
+                var payload = new { result.Html, result.Title, result.Script, metadata.Description, metadata.CanonicalUrl, metadata };
+                _logger.AjaxPartialViewResultExecuting(payload);
+                await System.Text.Json.JsonSerializer.SerializeAsync(response.Body, payload,
+                    System.Text.Json.JsonSerializerOptions.Web, context.HttpContext.RequestAborted);
+                return;
+            }
+
+            // Keep the old wire format and URL conventions for hosts that have not opted in.
             var canonicalUrl = $"{_config["CanonicalUrl"].TrimEnd('/')}{new Uri(context.HttpContext.Request.GetDisplayUrl()).PathAndQuery}".ToLowerInvariant();
             var anonyResult = new { result.Html, result.Title, result.Script, result.Description, canonicalUrl };
 

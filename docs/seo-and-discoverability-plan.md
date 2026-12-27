@@ -1,6 +1,6 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — planned for v1.3.** The baseline is [HypnoTech 1.2.0](releases/v1.2.0.md). All six phases are in scope. Implementation has yet to start and proposed API names are illustrative.
+**Status — v1.3 in development.** Phase 1 is implemented in the engine and Lantern House. Phases 2–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
 
 **Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
 
@@ -35,20 +35,20 @@ Use [Lantern House](../examples/README.md) and synthetic records for engine exam
 
 ## 1. One page head for direct and partial navigation
 
-### Current gaps
+### Implementation and compatibility
 
-- [AjaxPartialViewResult](../src/Frontend/HypnoTech.Frontend/Ajax/AjaxPartialViewResult.cs) reads title, description and page script from the rendered view. It declares a canonical property but does not populate it. It strips line breaks and tabs from HTML and maps non-404 results to 200, which can overwrite a 500.
-- [The executor](../src/Frontend/HypnoTech.Frontend/Ajax/AjaxPartialViewResultExecutor.cs) builds a canonical from the configured origin and the complete request path and query. It lowercases the entire value and ignores a view's canonical override.
-- [The Navigo client](../src/Frontend/HypnoTech.Frontend.Frontend/js/site.js) always adds the site name, assumes the canonical and capitalised `Description` elements exist, and leaves social metadata untouched. An earlier slow response can replace a newer page.
+[Registration and migration](frontend-integration.md#opt-in-to-shared-page-metadata) are opt-in. The [resolver](../src/Frontend/HypnoTech.Frontend/Metadata/PageMetadataResolver.cs) runs after Razor has populated the page values. The [layout helper](../src/Frontend/HypnoTech.Frontend/TagHelpers/HypnoTechMetadataTagHelper.cs) renders them for direct loads. The [partial result](../src/Frontend/HypnoTech.Frontend/Ajax/AjaxPartialViewResult.cs) supplies the same values to the [executor](../src/Frontend/HypnoTech.Frontend/Ajax/AjaxPartialViewResultExecutor.cs) and [router](../src/Frontend/HypnoTech.Frontend.Frontend/js/site.js).
 
-### Proposed contract
+Existing sites retain the five response fields. The shared fixes to status, whitespace, `Vary` and checkout cache headers apply across hosts. The demo validates product options and archive pages on its existing routes. No new CMS dependency, repository changes, storage migration or payment provider changes are required. To disable the feature, restore the host's previous layout and remove the metadata registration.
 
-- [ ] Introduce an opt-in `PageMetadata` model, a resolver and a `<hypnotech-metadata>` Razor tag helper. Resolve after the view has supplied its values. Use explicit page overrides first, generated host values second and site defaults last. Distinguish an omitted value from an intentional suppression.
-- [ ] Support the final title, plain-text description, canonical, robots directives, language alternatives, Open Graph, social cards, absolute image URL, alt text and dimensions. Support multiple JSON-LD objects per page. Keep object construction in the owning module or host. Use an HTML-safe JSON serializer that preserves schema keys, including `@context` and `@id`. Never insert arbitrary CMS-provided head HTML.
-- [ ] Apply a configurable title policy once on the server. Offer an editorial preset targeting 50 characters and warning above 55, counting separators and branding. Prefer specific names and distinguishing formats, drop optional branding first and never automatically truncate names. These are host preferences. [Google's title guidance](https://developers.google.com/search/docs/appearance/title-link) describes display-width constraints.
-- [ ] Render the complete head in initial HTML. Add a structured metadata object to the partial response alongside the five [existing fields](frontend-integration.md#controller-contract). Preserve legacy title semantics and `ViewData` fallback for hosts without the new helper. Avoid duplicate head tags during adoption.
-- [ ] Have the router reconcile only engine-managed elements. Create missing tags, update changed values and remove obsolete alternates, images, robots directives and JSON-LD. Preserve unrelated head content, persistent player and basket. Keep the previous behaviour for old responses. Ignore superseded requests, including late failures, before updating content, running scripts or publishing events.
-- [ ] Preserve significant whitespace in partial HTML and the actual response status. Keep partial responses `no-store`. Ensure caches distinguish full HTML from partial JSON by merging `X-Partial-Request` into `Vary` on negotiable responses. Handle redirects to a new canonical path consistently in browser history. Fall back to a full navigation if the response cannot be safely applied.
+### Phase 1 checklist
+
+- [x] Introduce an opt-in `PageMetadata` model, a resolver and a `<hypnotech-metadata>` Razor tag helper. Resolve after the view has supplied its values. Use explicit page overrides first, generated host values second and site defaults last. Distinguish an omitted value from an intentional suppression.
+- [x] Support the final title, plain-text description, canonical, robots directives, language alternatives, Open Graph, social cards, absolute image URL, alt text and dimensions. Support multiple JSON-LD objects per page. Keep object construction in the owning module or host. Use an HTML-safe JSON serializer that preserves schema keys, including `@context` and `@id`. Never insert arbitrary CMS-provided head HTML.
+- [x] Apply a configurable title policy once on the server. Offer an editorial preset targeting 50 characters and warning above 55, counting separators and branding. Prefer specific names and distinguishing formats, drop optional branding first and never automatically truncate names. These are host preferences. [Google's title guidance](https://developers.google.com/search/docs/appearance/title-link) describes display-width constraints.
+- [x] Render the complete head in initial HTML. Add a structured metadata object to the partial response alongside the five [existing fields](frontend-integration.md#controller-contract). Preserve legacy title semantics and `ViewData` fallback for hosts without the new helper. Avoid duplicate head tags during adoption.
+- [x] Have the router reconcile only engine-managed elements. Create missing tags, update changed values and remove obsolete alternates, images, robots directives and JSON-LD. Preserve unrelated head content, persistent player and basket. Keep the previous behaviour for old responses. Ignore superseded requests, including late failures, before updating content, running scripts or publishing events.
+- [x] Preserve significant whitespace in partial HTML and the actual response status. Keep partial responses `no-store`. Ensure caches distinguish full HTML from partial JSON by merging `X-Partial-Request` into `Vary` on negotiable responses. Handle redirects to a new canonical path consistently in browser history. Fall back to a full navigation if the response cannot be safely applied.
 
 ### Public URL policy
 
@@ -65,6 +65,14 @@ Prefer an explicit approved canonical, then the resolved content route and its a
 | Missing page or server error | Preserve 404 or 500. Remove the previous page's offer and indexing metadata |
 
 **Acceptance** — compare direct HTML with the final DOM after detail → listing → missing page → Back → Forward. Test two requests completing out of order, missing head elements, old and new response formats, Unicode, embedded closing script tags and multiline content. Verify a direct request with JavaScript disabled. Confirm one final title, no duplicate suffix, correct status and no stale structured data.
+
+### Phase 1 verification
+
+- [Resolver and Razor tests](../tests/HypnoTech.Demo.IntegrationTests/PageMetadataTests.cs) cover origin validation, overrides, suppression, title length, Unicode and HTML-safe JSON-LD.
+- [Legacy contracts](../tests/HypnoTech.Demo.IntegrationTests/FrontendAsyncTests.cs) and [real HTTP tests](../tests/HypnoTech.Demo.IntegrationTests/DemoExampleTests.cs) cover header negotiation, cache semantics, checkout, invalid pages and preserved error statuses.
+- [Browser journeys](../tests/HypnoTech.Demo.EndToEndTests/MetadataNavigationTests.cs) compare the managed head with JavaScript-disabled HTML, exercise history and redirects, simulate stale responses and verify the legacy layout and full-load fallback.
+- Local verification passed with `npm run build:frontend`, `npm run check:frontend`, `./tests/run-solution-tests.sh` (Release build and 254 tests including 25 Chromium journeys), `PLAYWRIGHT_BROWSER=firefox dotnet test tests/HypnoTech.Demo.EndToEndTests -c Release --no-build` (25 journeys) and `git diff --check`.
+- WebKit needs its supported Ubuntu CI environment because the local Fedora host lacks compatible libraries. External package adoption and live search indexing remain separate release and host checks.
 
 ## 2. Keep published URLs stable and discoverable
 
@@ -153,7 +161,7 @@ Extend the [existing event bus](../src/Frontend/HypnoTech.Frontend.Frontend/js/e
 4. **Verify each change.** Run applicable [engine tests](../tests/README.md), architecture checks, Release builds and browser tests. Use local protocol stubs for payment and external integrations. Rebuild authored frontend assets with `npm run build:frontend`, review generated bundles and run `npm run check:frontend`. Record executed checks, skipped coverage and remaining risks.
 5. **Roll out by capability.** Pilot metadata on one demo route. Compare direct HTML, partial JSON and the resulting DOM. Review redirects and feed diffs before enabling endpoints. Verify an external package consumer separately. On regression, disable the affected capability, restore the previous renderer or feed and retain published URL aliases and merchant IDs. Never let rollback interrupt payment reconciliation.
 
-### Decisions before implementation
+### Design decisions
 
 | Decision | Recommended starting point |
 | --- | --- |

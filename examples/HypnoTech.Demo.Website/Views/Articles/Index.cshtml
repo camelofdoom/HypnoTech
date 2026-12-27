@@ -1,6 +1,8 @@
 @model IReadOnlyCollection<Article>
 @{
-    ViewData["Title"] = "Stories";
+    var number = (int)ViewData["Page"];
+    ViewData["Title"] = number == 1 ? "Stories" : $"Stories – Page {number}";
+    ViewData[nameof(PageMetadata)] = new PageMetadata { CanonicalUrl = Url.Content("~/articles"), PageNumber = number };
 }
 <header class="page-header"><span class="eyebrow">From the house</span><h1>Stories</h1><p>News, interviews and notes from a venue that exists only for this demo.</p></header>
 <section class="section story-grid" data-testid="articles-list">
@@ -14,3 +16,11 @@
         </article>
     }
 </section>
+@if (number > 1)
+{
+    <a href="@(number == 2 ? "/articles" : $"/articles?page={number - 1}")" data-navigo>Previous stories</a>
+}
+@if (ViewData["HasNext"] is true)
+{
+    <a href="/articles?page=@(number + 1)" data-navigo>More stories</a>
+}

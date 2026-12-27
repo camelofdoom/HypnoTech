@@ -145,15 +145,25 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             Assert.Contains("/_content/HypnoTech.Frontend/js/", fullHtml, StringComparison.Ordinal);
             Assert.DoesNotContain("/_content/HypnoTech.Cms/js/", fullHtml, StringComparison.Ordinal);
 
+            Assert.Contains("X-Partial-Request", fullResponse.Headers.Vary);
+            Assert.Contains("<title data-hypnotech-meta=\"\">Stories - Lantern House</title>", fullHtml);
+
             using var partialRequest = new HttpRequestMessage(HttpMethod.Get, "/Articles");
             partialRequest.Headers.TryAddWithoutValidation("X-Partial-Request", "1");
             using var partialResponse = await client.SendAsync(partialRequest, cancellationToken);
             var partialJson = await partialResponse.Content.ReadAsStringAsync(cancellationToken);
             Assert.Equal(HttpStatusCode.OK, partialResponse.StatusCode);
             Assert.Equal("application/json", partialResponse.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("X-Partial-Request", partialResponse.Headers.Vary);
+            Assert.True(partialResponse.Headers.CacheControl?.NoStore);
             using (var document = JsonDocument.Parse(partialJson))
             {
                 var root = document.RootElement;
+                var metadata = root.GetProperty("metadata");
+                Assert.Equal("Stories - Lantern House", metadata.GetProperty("title").GetString());
+                Assert.Contains(metadata.GetProperty("description").GetString(), fullHtml);
+                Assert.Contains(metadata.GetProperty("canonicalUrl").GetString(), fullHtml);
+                Assert.Contains("\n", root.GetProperty("html").GetString());
                 Assert.Equal("Stories", root.GetProperty("title").GetString());
                 Assert.Contains("data-testid=\"articles-list\"", root.GetProperty("html").GetString());
                 Assert.DoesNotContain("<!doctype", root.GetProperty("html").GetString(), StringComparison.OrdinalIgnoreCase);
@@ -201,6 +211,32 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             Assert.Equal(HttpStatusCode.OK, checkoutResponse.StatusCode);
             Assert.Equal("text/html", checkoutResponse.Content.Headers.ContentType?.MediaType);
             Assert.Contains("<!doctype html>", checkoutHtml, StringComparison.OrdinalIgnoreCase);
+
+            Assert.True(checkoutResponse.Headers.CacheControl?.NoStore);
+            Assert.Contains("content=\"noindex\"", checkoutHtml);
+            Assert.DoesNotContain("rel=\"canonical\"", checkoutHtml);
+            Assert.DoesNotContain("og:", checkoutHtml);
+
+            foreach (var path in new[] { "/articles?page=2", "/articles?page=0", "/shop/lantern-house-risograph?option=missing", "/Error/500" })
+            {
+                var expected = path == "/Error/500" ? HttpStatusCode.InternalServerError : HttpStatusCode.NotFound;
+                using var direct = await client.GetAsync(path, cancellationToken);
+                Assert.Equal(expected, direct.StatusCode);
+                var html = await direct.Content.ReadAsStringAsync(cancellationToken);
+                Assert.Contains("content=\"noindex\"", html);
+                Assert.DoesNotContain("rel=\"canonical\"", html);
+                using var request = new HttpRequestMessage(HttpMethod.Get, path);
+                request.Headers.TryAddWithoutValidation("X-Partial-Request", "1");
+                using var response = await client.SendAsync(request, cancellationToken);
+                Assert.Equal(expected, response.StatusCode);
+                Assert.True(response.Headers.CacheControl?.NoStore);
+                using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+                var head = error.RootElement.GetProperty("metadata");
+                Assert.Equal("noindex", head.GetProperty("robots").GetString());
+                Assert.Null(head.GetProperty("canonicalUrl").GetString());
+                Assert.Empty(head.GetProperty("openGraph").EnumerateObject());
+                Assert.Empty(head.GetProperty("jsonLd").EnumerateArray());
+            }
 
             await websiteHost.StopAsync(cancellationToken);
 

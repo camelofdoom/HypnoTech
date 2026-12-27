@@ -2,6 +2,21 @@
 @inject HypnoTech.Ecommerce.Frontend.Services.Interfaces.IPromotionService Promotions
 @{
     ViewData["Title"] = Model.Name;
+    ViewData[PageMetadata.GeneratedKey] = new PageMetadata
+    {
+        Description = Model.Description,
+        CanonicalUrl = Url.Action("Details", "Shop", new { slug = Model.Slug }),
+        Image = new SocialImage(Model.ImagePath, Model.Name),
+        OpenGraphType = "product",
+        JsonLd = [new Dictionary<string, string>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "Product",
+            ["name"] = Model.Name,
+            ["description"] = Model.Description
+        }]
+    };
+    var selected = ViewData["SelectedOptionId"] as string;
     var prices = await Promotions.GetProductPricesAsync(Model, Context.RequestAborted);
 }
 <article class="product-detail" data-testid="product-detail">
@@ -13,7 +28,7 @@
         <p class="product-price" aria-live="polite">
             @foreach (var price in prices)
             {
-                <span data-option-price="@price.Summary.OptionId" hidden="@(price != prices[0])">
+                <span data-option-price="@price.Summary.OptionId" hidden="@(selected == null ? price != prices[0] : price.Summary.OptionId != selected)">
                     @await Html.PartialAsync("_UnitPrice", price)
                 </span>
             }
@@ -24,7 +39,7 @@
             <select id="product-option">
                 @foreach (var option in Model.Options)
                 {
-                    <option value="@option.Id">@option.Name</option>
+                    <option value="@option.Id" selected="@(option.Id == selected)">@option.Name</option>
                 }
             </select>
         }

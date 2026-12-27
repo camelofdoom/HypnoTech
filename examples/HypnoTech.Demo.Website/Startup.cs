@@ -11,6 +11,7 @@ using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Startup;
 using HypnoTech.EntityFrameworkCore.PostgreSql;
 using HypnoTech.EntityFrameworkCore.SqlServer;
+using HypnoTech.Frontend.Metadata;
 using HypnoTech.Frontend.Startup;
 using HypnoTech.Media.Dal.EntityFrameworkCore;
 using HypnoTech.Media.Dal.MongoDb;
@@ -42,6 +43,14 @@ public sealed class Startup
 
         services.AddHttpContextAccessor();
         services.UseHypnoTech(Environment);
+        services.AddPageMetadata(options =>
+        {
+            options.SiteName = "Lantern House";
+            options.Defaults = new PageMetadata
+            {
+                Description = "Lantern House is the fictional public example for the HypnoTech CMS, media and ecommerce engine."
+            };
+        });
         services.AddMediaFrontend<DemoAudioTrackEnrichmentService>(Configuration);
         services.AddEcommerce(Configuration);
         services.AddScoped<CheckoutConfiguration, DemoPaymentSafety>();
