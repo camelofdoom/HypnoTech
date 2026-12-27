@@ -11,6 +11,8 @@ public interface ICommonRepositoryContractContext : IAsyncDisposable
 {
     string ProviderName { get; }
 
+    IPublicRouteRepository PublicRoutes { get; }
+
     INavBarRepository NavBarRepository { get; }
 
     INavBarAdminRepository NavBarAdminRepository { get; }

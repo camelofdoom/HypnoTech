@@ -115,6 +115,9 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                     $"--Mongo:Port={_mongo.Port}",
                     $"--Mongo:Database={databaseName}",
                     $"--UploadPath={uploadPath}",
+                    "--Discovery:PublishSitemap=true",
+                    "--Discovery:MaxUrls=3",
+                    "--Discovery:RobotsRules=User-agent: *",
                     "--urls=http://127.0.0.1:0"
                 ])
                 .ConfigureWebHost(webBuilder => webBuilder
@@ -134,6 +137,15 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             {
                 BaseAddress = new Uri(websiteAddress.Replace("127.0.0.1", "localhost", StringComparison.Ordinal))
             };
+
+            // A preview origin must never advertise the configured public catalogue.
+            foreach (var path in new[] { "/sitemap.xml", "/robots.txt", "/articles/unknown" })
+            {
+                using var missing = await client.GetAsync(path, cancellationToken);
+                Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+            }
+            using var existing = await client.GetAsync("/articles/a-new-season-after-dark", cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, existing.StatusCode);
 
             using var fullResponse = await client.GetAsync("/Articles", cancellationToken);
             var fullHtml = await fullResponse.Content.ReadAsStringAsync(cancellationToken);
@@ -238,6 +250,7 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 Assert.Empty(head.GetProperty("jsonLd").EnumerateArray());
             }
 
+            await DiscoveryChecks.VerifyAsync(client.BaseAddress, websiteHost.Services, host.Services, cancellationToken);
             await websiteHost.StopAsync(cancellationToken);
 
             await database.Client.DropDatabaseAsync(databaseName, cancellationToken);

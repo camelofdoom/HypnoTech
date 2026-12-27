@@ -1,6 +1,7 @@
 using System;
 using HypnoTech.Cms.EntityFrameworkCore;
 using HypnoTech.Cms.MongoDb;
+using HypnoTech.Cms.Services;
 using HypnoTech.Cms.Startup;
 using HypnoTech.Common.Dal.EntityFrameworkCore;
 using HypnoTech.Common.Dal.MongoDb;
@@ -8,6 +9,7 @@ using HypnoTech.Demo.Admin.Persistence;
 using HypnoTech.Demo.Models;
 using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Ecommerce.Dal.MongoDb;
+using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Startup;
 using HypnoTech.EntityFrameworkCore;
 using HypnoTech.EntityFrameworkCore.PostgreSql;
@@ -38,6 +40,13 @@ public sealed class Startup
         services.AddEcommerceAdmin(Configuration);
         services.AddMediaAdmin(Configuration);
         services.AddCms(Configuration, _ => { });
+        services.AddCmsRoutes(new CmsSlugPolicy<Article>(
+            new("localhost", "/articles", "en"), row => row.Slug, (row, value) => row.Slug = value));
+
+        services.AddCmsRoutes(new CmsSlugPolicy<Event>(
+            new("localhost", "/events", "en"), row => row.Slug, (row, value) => row.Slug = value));
+        services.AddCmsRoutes(new CmsSlugPolicy<MerchItem>(
+            new("localhost", "/shop", "en"), row => row.Slug, (row, value) => row.Slug = value));
 
         switch (Configuration.GetValue("Demo:Provider", "MongoDb"))
         {

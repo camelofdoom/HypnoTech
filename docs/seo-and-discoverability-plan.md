@@ -1,6 +1,6 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — v1.3 in development.** Phase 1 is implemented in the engine and Lantern House. Phases 2–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
+**Status — v1.3 in development.** Phases 1 and 2 are implemented in the engine and Lantern House. Phases 3–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
 
 **Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
 
@@ -76,21 +76,35 @@ Prefer an explicit approved canonical, then the resolved content route and its a
 
 ## 2. Keep published URLs stable and discoverable
 
+### Choosing the right level of URL management
+
+For most long-lived pages, keep the original slug. Use `GenerateOnce()` where the host already guarantees uniqueness. Choose managed routes when duplicate names, old links, imports or intentional renames need coordination. A normal title edit keeps the public path in either case. See the [route and discovery guide](public-routes-and-discovery.md) for registration, dry runs, limitations, recovery and rollback.
+
 ### Slugs and redirects
 
 [GenerateSlug](../src/Common/HypnoTech.Common/Extensions/StringExtensions.cs) strips characters and truncates at 60 characters. [Merchandise](../src/Ecommerce/HypnoTech.Ecommerce/Startup/StartupBuilderExtensions.cs) and [gallery](../src/Media/HypnoTech.Media/Startup/StartupExtensions.cs) mappings generate slugs from editable text. Two names can produce the same result.
 
-- [ ] Add an opt-in slug policy per route family. Preserve existing slugs on ordinary edits. Allow reviewed manual changes and optional regeneration. Reject empty or reserved paths and resolve generated collisions deterministically, including concurrent saves. Enforce uniqueness across current paths and aliases within each host, route and language scope.
-- [ ] Record previous paths against permanent content IDs. Resolve old URLs directly to the current published route with a single 301 for GET and HEAD. Prevent loops, external targets and alias reuse. Let hosts report dependent changes such as a parent rename affecting many child URLs. Support importers and bulk updates as well as CMS saves.
-- [ ] Provide a dry-run report for conflicting current paths, redirects, missing targets and proposed changes. Keep published URLs intact on upgrade. Plan an optional CMS screen to review and maintain redirects. Define deletion behaviour explicitly. Missing or unpublished records should never redirect to unrelated content.
+- [x] Add an opt-in slug policy per route family. Preserve existing slugs on ordinary edits. Allow reviewed manual changes and optional regeneration. Reject empty or reserved paths and resolve generated collisions deterministically, including concurrent saves. Enforce uniqueness across current paths and aliases within each host, route and language scope.
+- [x] Record previous paths against permanent content IDs. Resolve old URLs directly to the current published route with a single 301 for GET and HEAD. Prevent loops, external targets and alias reuse. Let hosts report dependent changes such as a parent rename affecting many child URLs. Support importers and bulk updates as well as CMS saves.
+- [x] Provide a dry-run report for conflicting current paths, redirects, missing targets and proposed changes. Keep published URLs intact on upgrade. Plan an optional CMS screen to review and maintain redirects. Define deletion behaviour explicitly. Missing or unpublished records should never redirect to unrelated content.
 
 ### Discovery endpoints
 
-- [ ] Offer an async `ISitemapProvider` contract. Hosts register public content routes. Optional Ecommerce and Media providers contribute products, non-empty galleries and eligible video pages. Return canonical locations, optional public images and trustworthy modification dates. Introduce the timestamp contract here, even if CMS population comes later.
-- [ ] Generate escaped [sitemap XML and indexes](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) with [image support](https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps), deterministic deduplication, bounded batches and splitting by size and count. Cache separately per public host. Invalidate on publication, slug, visibility and image changes. Omit unknown `lastmod` values.
-- [ ] Include only indexable, successful canonical pages. Exclude aliases, errors, checkout, APIs, private data, fragments and duplicate option URLs. Support a configurable public `robots.txt` with sitemap discovery and environment-specific rules. Respect existing static files and reverse-proxy ownership. Distinguish crawl controls from [indexing directives](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag) and access controls. Leave AI crawler preferences to hosts.
+- [x] Offer an async `ISitemapProvider` contract. Hosts register public content routes. Optional Ecommerce and Media providers contribute products, non-empty galleries and eligible video pages. Return canonical locations, optional public images and trustworthy modification dates. Introduce the timestamp contract here, even if CMS population comes later.
+- [x] Generate escaped [sitemap XML and indexes](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) with [image support](https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps), deterministic deduplication, bounded batches and splitting by size and count. Cache separately per public host. Invalidate on publication, slug, visibility and image changes. Omit unknown `lastmod` values.
+- [x] Include only indexable, successful canonical pages. Exclude aliases, errors, checkout, APIs, private data, fragments and duplicate option URLs. Support a configurable public `robots.txt` with sitemap discovery and environment-specific rules. Respect existing static files and reverse-proxy ownership. Distinguish crawl controls from [indexing directives](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag) and access controls. Leave AI crawler preferences to hosts.
 
 **Acceptance** — rename a document twice, then its parent. All old URLs reach the final page in one redirect. Test conflicting slugs, a failed save, deletion, republishing and concurrent edits. Parse a split sitemap and compare entries with public routes. Confirm a preview host cannot advertise the public catalogue or override proxy exclusions.
+
+### Phase 2 compatibility and verification
+
+The existing generated member and generated CMS controller contracts remain available. The fixed-slug option restores one saved record on edit. The managed [CMS writer](../src/Cms/HypnoTech.Cms/Services/CmsRouteWriter.cs) uses the existing repository and permanent IDs. [Route history](../src/Common/HypnoTech.Common.Dal/Routing/PublicRoutes.cs) lives alongside the content, scoped by host, prefix and language. It uses one versioned record per scope, so adoption should include a catalogue size check and a recovery rehearsal. The two content and history writes can fail independently.
+
+- [Provider contracts](../tests/HypnoTech.Persistence.ContractTests/Common/CommonRepositoryProviderContractTests.cs) cover concurrent allocation, conflicts, changes to parent paths, failed saves, retirement and republishing.
+- [HTTP checks](../tests/HypnoTech.Demo.IntegrationTests/DiscoveryChecks.cs) exercise approved CMS renames, direct GET and HEAD redirects, invalid targets and agreement between split sitemaps and canonical pages.
+- [Discovery tests](../tests/HypnoTech.Demo.IntegrationTests/DiscoveryTests.cs) check byte splitting, escaping, cache refresh, visibility, static files and proxy exclusions. [Admin browser tests](../tests/HypnoTech.Demo.EndToEndTests/AdminContentTests.cs) verify title edits preserve existing URLs.
+- `./tests/run-solution-tests.sh` passed the Release build and all 259 tests with zero skips. `git diff --check` passed. Both `dotnet-ef migrations has-pending-model-changes` checks passed. Chromium `AdminContentTests` passed with `DEMO_PROVIDER=PostgreSql` and `DEMO_PROVIDER=SqlServer`, in addition to the default MongoDB run. The CI workflow was parsed and compared with its previous version. Only the macOS smoke matrix entry changed.
+- Deployment remains opt-in. The optional redirect maintenance screen is planned alongside editor tooling. No site rollout or external crawler submission has taken place.
 
 ## 3. Make products and public offers consistent
 

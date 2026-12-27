@@ -231,6 +231,9 @@ the previous layout and remove `AddPageMetadata`. No stored data changes are nee
   and structured data. For a custom transaction page set `ViewData["Checkout"] = true`,
   apply no-store and use a generic title without transaction identifiers.
 
+For stable slugs, redirects, sitemap providers and robots settings, see
+[Public URLs and discovery](public-routes-and-discovery.md).
+
 ### Opt links in
 
 Add `data-navigo` to same-origin links whose target controller follows the contract:

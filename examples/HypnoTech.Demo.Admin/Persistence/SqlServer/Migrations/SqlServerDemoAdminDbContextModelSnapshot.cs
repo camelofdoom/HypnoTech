@@ -22,6 +22,28 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("HypnoTech.Common.Dal.Routing.RouteSnapshot", b =>
+                {
+                    b.Property<string>("Scope")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Pending")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Scope");
+
+                    b.ToTable("publicRoutes", (string)null);
+                });
+
             modelBuilder.Entity("HypnoTech.Common.Models.EmailTemplate", b =>
                 {
                     b.Property<string>("Id")

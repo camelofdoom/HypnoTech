@@ -9,6 +9,7 @@ using HypnoTech.Cms.Contracts.Dtos.Response;
 using HypnoTech.Cms.Forms;
 using HypnoTech.Cms.Mvc.Controllers;
 using HypnoTech.Cms.Services.Interfaces;
+using HypnoTech.Common.Dal.Routing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Vereyon.Web;
@@ -30,6 +31,17 @@ public sealed class CmsControllerTests : IDisposable
     public void Dispose()
     {
         FormClassMapping.Maps.Clear();
+    }
+
+    [Fact]
+    public async Task Route_conflict_returns_the_form_without_confirming_a_save()
+    {
+        var controller = CreateControllerWithTestCancellation();
+        _service.Conflict = true;
+        var result = await controller.Add(new ControllerDocument { Title = "Reserved" }, [], []);
+        Assert.Equal("Cms/Add", Assert.IsType<ViewResult>(result).ViewName);
+        Assert.Equal("Reserved slug", _flash.LastError);
+        Assert.Null(_flash.LastConfirmation);
     }
 
     [Fact]
@@ -207,6 +219,7 @@ public sealed class CmsControllerTests : IDisposable
 
     private sealed class StubCmsService : ICmsService<ControllerDocument>
     {
+        public bool Conflict { get; set; }
         public bool IsValid { get; set; } = true;
         public ControllerDocument Added { get; private set; }
         public ControllerDocument Edited { get; private set; }
@@ -254,6 +267,10 @@ public sealed class CmsControllerTests : IDisposable
         public Task AddAsync(ControllerDocument model, List<IFormFile> files, List<string> addedFiles, CancellationToken cancellationToken = default)
         {
             LastCancellationToken = cancellationToken;
+            if (Conflict)
+            {
+                throw new RouteConflictException("Reserved slug");
+            }
             Added = model;
             return Task.CompletedTask;
         }
@@ -319,7 +336,8 @@ public sealed class CmsControllerTests : IDisposable
         public string LastConfirmation { get; private set; }
         public void Confirmation(string message) => LastConfirmation = message;
         public void Confirmation(string title, string message) => LastConfirmation = $"{title}: {message}";
-        public void Danger(string message) { }
+        public string LastError { get; private set; }
+        public void Danger(string message) => LastError = message;
         public void Danger(string title, string message) { }
     }
 }

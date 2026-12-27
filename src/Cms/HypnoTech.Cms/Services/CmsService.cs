@@ -27,6 +27,15 @@ namespace HypnoTech.Cms.Services
         private readonly string _baseFilePath;
         private readonly ISelectListRepository _selectListRepository;
 
+        private readonly CmsRouteWriter<TClass> _routes;
+
+        public CmsService(ICmsRepository<TClass> repository, ICmsImageUploadService imageUploadService,
+            IConfiguration config, ISelectListRepository selectListRepository, IEnumerable<CmsRouteWriter<TClass>> routes)
+            : this(repository, imageUploadService, config, selectListRepository)
+        {
+            _routes = routes.SingleOrDefault();
+        }
+
         public CmsService(ICmsRepository<TClass> repository, ICmsImageUploadService imageUploadService, IConfiguration config, ISelectListRepository selectListRepository)
         {
             _repository = repository;
@@ -72,11 +81,13 @@ namespace HypnoTech.Cms.Services
             CancellationToken cancellationToken = default)
         {
             await HandleFileUploadsAsync(model, files, addedFiles, cancellationToken);
-            PopulateGeneratedMembers(model);
+            await PopulateGeneratedMembersAsync(model, false, cancellationToken);
             NormaliseDates(model);
             ApplyDefaultValuesToHiddenFields(model);
 
-            await _repository.AddAsync(model, cancellationToken);
+            await (_routes == null
+                ? _repository.AddAsync(model, cancellationToken)
+                : _routes.SaveAsync(_repository, model, true, cancellationToken));
         }
 
         public async Task DuplicateAsync(
@@ -102,11 +113,13 @@ namespace HypnoTech.Cms.Services
         {
             HandleRemovedFiles(removedFiles);
             await HandleFileUploadsAsync(model, files, addedFiles, cancellationToken);
-            PopulateGeneratedMembers(model);
+            await PopulateGeneratedMembersAsync(model, true, cancellationToken);
             NormaliseDates(model);
             ApplyDefaultValuesToHiddenFields(model);
 
-            await _repository.EditAsync(model, cancellationToken);
+            await (_routes == null
+                ? _repository.EditAsync(model, cancellationToken)
+                : _routes.SaveAsync(_repository, model, false, cancellationToken));
         }
 
         public async Task RemoveAsync(string id, CancellationToken cancellationToken = default)
@@ -124,7 +137,9 @@ namespace HypnoTech.Cms.Services
                     }
                 }
             }
-            await _repository.RemoveAsync(id, cancellationToken);
+            await (_routes == null
+                ? _repository.RemoveAsync(id, cancellationToken)
+                : _routes.RemoveAsync(_repository, id, cancellationToken));
         }
 
         public async Task<AddForm> BuildAddFormAsync(CancellationToken cancellationToken = default)
@@ -347,12 +362,23 @@ namespace HypnoTech.Cms.Services
             }
         }
 
-        private void PopulateGeneratedMembers(TClass model)
+        private async Task PopulateGeneratedMembersAsync(TClass model, bool editing, CancellationToken cancellationToken)
         {
             var mapping = FormClassMapping.GetMapping<TClass>();
-            foreach (var generated in mapping.MemberMappings.Where(p => p is GeneratedMemberMapping<TClass>))
+            TClass stored = null;
+            foreach (var generated in mapping.MemberMappings.OfType<GeneratedMemberMapping<TClass>>())
             {
-                ((GeneratedMemberMapping<TClass>)generated).Generate(model);
+                if (editing && generated.PreserveOnEdit)
+                {
+                    // Never trust a hidden form value to identify the existing public URL.
+                    stored ??= await _repository.GetByIdAsync(mapping.GetId(model), cancellationToken)
+                        ?? throw new InvalidOperationException("Cannot preserve generated values for missing content.");
+                    generated.Restore(model, stored);
+                }
+                else
+                {
+                    generated.Generate(model);
+                }
             }
         }
 

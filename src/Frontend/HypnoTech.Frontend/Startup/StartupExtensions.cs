@@ -3,6 +3,7 @@ using HypnoTech.Common.Services;
 using HypnoTech.Common.StaticWebAssets;
 using HypnoTech.Frontend.Ajax;
 using HypnoTech.Frontend.Metadata;
+using HypnoTech.Frontend.Discovery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -74,6 +75,11 @@ namespace HypnoTech.Frontend.Startup
             app.UseSecureResponseHeaders(config);
 
             app.UseStatusCodePagesWithReExecute("/Error/{0}");
+
+            if (app.ApplicationServices.GetService<DiscoveryOptions>() != null)
+            {
+                app.UsePublicDiscovery();
+            }
 
             app.UseRouting();
             app.UseEndpoints(endpoints =>

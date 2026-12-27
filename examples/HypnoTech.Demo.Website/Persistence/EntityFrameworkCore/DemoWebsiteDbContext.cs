@@ -17,6 +17,7 @@ public abstract class DemoWebsiteDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.AddHypnoTechCommonModel();
+        modelBuilder.AddHypnoTechPublicRoutes();
         modelBuilder.AddHypnoTechEcommerceModel();
         modelBuilder.AddHypnoTechMediaModel();
 

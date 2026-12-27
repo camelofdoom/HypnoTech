@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using HypnoTech.Cms.Contracts.Dtos.Request;
 using HypnoTech.Cms.Contracts.Dtos.Response;
 using HypnoTech.Cms.Contracts.Interfaces;
+using HypnoTech.Cms.FormMemberImplementations;
 using HypnoTech.Cms.Services;
 using HypnoTech.Cms.Services.Interfaces;
 using Microsoft.AspNetCore.Http;
@@ -64,6 +65,22 @@ public sealed class CmsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Generate_once_uses_stored_slug_on_edit_and_generates_a_new_slug_on_duplicate()
+    {
+        FormClassMapping.GetMapping<ServiceDocument>().MemberMappings
+            .OfType<GeneratedMemberMapping<ServiceDocument>>().Single().GenerateOnce();
+        var token = TestContext.Current.CancellationToken;
+        await _service.AddAsync(new ServiceDocument { Id = "id", Title = "First title" }, [], [], token);
+        var edited = new ServiceDocument { Id = "id", Title = "Changed title", Slug = "forged" };
+        await _service.EditAsync(edited, [], [], [], token);
+        Assert.Equal("first-title", _repository.Edited.Slug);
+        Assert.Equal(1, _repository.GetByIdCalls);
+        Assert.Equal(token, _repository.LastCancellationToken);
+        await _service.DuplicateAsync(edited, [], [], token);
+        Assert.Equal("changed-title", _repository.Added.Slug);
+    }
+
+    [Fact]
     public async Task Add_applies_generated_date_and_checkbox_rules_before_repository_write()
     {
         var model = new ServiceDocument
@@ -89,6 +106,7 @@ public sealed class CmsServiceTests : IDisposable
         {
             Id = "synthetic-id",
             Title = "Edited Document",
+            Slug = "previous-public-url",
             Date = new DateTime(2026, 3, 4),
             Enabled = true,
             RelatedValue = "preserved"

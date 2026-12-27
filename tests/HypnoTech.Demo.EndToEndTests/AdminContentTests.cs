@@ -77,6 +77,7 @@ public sealed class AdminContentTests : DemoPageTest
                 await Assertions.Expect(publicArticle.Locator("img")).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex("DemoArticles"));
                 await publicArticle.GetByRole(AriaRole.Link, new() { Name = editedTitle, Exact = true }).ClickAsync();
                 await Assertions.Expect(page.GetByTestId("article-detail")).ToContainTextAsync(editedTitle);
+                Assert.EndsWith($"/articles/playwright-story-{suffix}", page.Url);
 
                 await page.GotoAsync($"{Fixture.AdminUrl}/Cms/Articles");
                 await SearchAsync(page, searchTerm);

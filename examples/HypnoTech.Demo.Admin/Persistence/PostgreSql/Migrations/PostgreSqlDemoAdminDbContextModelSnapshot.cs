@@ -22,6 +22,28 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HypnoTech.Common.Dal.Routing.RouteSnapshot", b =>
+                {
+                    b.Property<string>("Scope")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Pending")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Scope");
+
+                    b.ToTable("publicRoutes", (string)null);
+                });
+
             modelBuilder.Entity("HypnoTech.Common.Models.EmailTemplate", b =>
                 {
                     b.Property<string>("Id")

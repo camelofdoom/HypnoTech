@@ -113,6 +113,7 @@ internal sealed class MongoCommonRepositoryContractContext :
     public MongoCommonRepositoryContractContext(MongoTarget target)
         : base(target, "c")
     {
+        PublicRoutes = new PublicRouteRepository(Options);
         NavBarRepository = new NavBarRepository(Options);
         NavBarAdminRepository = new NavBarAdminRepository(Options);
         UserRepository = new UserRepository(Options);
@@ -126,6 +127,7 @@ internal sealed class MongoCommonRepositoryContractContext :
         BackupRepository = new BackupRepository(Options);
     }
 
+    public IPublicRouteRepository PublicRoutes { get; }
     public INavBarRepository NavBarRepository { get; }
 
     public INavBarAdminRepository NavBarAdminRepository { get; }

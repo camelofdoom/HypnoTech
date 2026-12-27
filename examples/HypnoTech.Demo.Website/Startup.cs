@@ -53,6 +53,7 @@ public sealed class Startup
         });
         services.AddMediaFrontend<DemoAudioTrackEnrichmentService>(Configuration);
         services.AddEcommerce(Configuration);
+        services.AddDemoDiscovery(Configuration);
         services.AddScoped<CheckoutConfiguration, DemoPaymentSafety>();
 
         switch (Configuration.GetValue("Demo:Provider", "MongoDb"))

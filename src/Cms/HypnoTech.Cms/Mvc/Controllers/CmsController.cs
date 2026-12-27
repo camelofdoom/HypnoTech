@@ -5,6 +5,7 @@ using HypnoTech.Cms.Contracts.Dtos.Request;
 using HypnoTech.Cms.Forms;
 using HypnoTech.Cms.Models;
 using HypnoTech.Cms.Services.Interfaces;
+using HypnoTech.Common.Dal.Routing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Vereyon.Web;
@@ -103,11 +104,10 @@ namespace HypnoTech.Cms.Mvc.Controllers
                 throw new NotSupportedException($"Add is not supported for {mapping.DisplayName}");
             }
 
-            await _service.AddAsync(model, files, addedFiles, HttpContext.RequestAborted);
-
-            _flashMessage.Confirmation($"Added '{mapping.GetTitle(model)}'");
-
-            return RedirectToIndex();
+            return await SaveAsync(
+                () => _service.AddAsync(model, files, addedFiles, HttpContext.RequestAborted),
+                () => $"Added '{mapping.GetTitle(model)}'",
+                () => View("Cms/Add", validation.Form));
         }
 
         [Route("Duplicate/{id}")]
@@ -148,11 +148,10 @@ namespace HypnoTech.Cms.Mvc.Controllers
                 throw new NotSupportedException($"Duplicate is not supported for {mapping.DisplayName}");
             }
 
-            await _service.DuplicateAsync(model, files, addedFiles, HttpContext.RequestAborted);
-
-            _flashMessage.Confirmation($"Added '{mapping.GetTitle(model)}'");
-
-            return RedirectToIndex();
+            return await SaveAsync(
+                () => _service.DuplicateAsync(model, files, addedFiles, HttpContext.RequestAborted),
+                () => $"Added '{mapping.GetTitle(model)}'",
+                () => View("Cms/Duplicate", validation.Form));
         }
 
         [Route("Edit/{id}")]
@@ -191,16 +190,15 @@ namespace HypnoTech.Cms.Mvc.Controllers
                 throw new NotSupportedException($"Edit is not supported for {mapping.DisplayName}");
             }
 
-            await _service.EditAsync(
-                model,
-                files,
-                addedFiles,
-                removedFiles,
-                HttpContext.RequestAborted);
-
-            _flashMessage.Confirmation($"Updated '{mapping.GetTitle(model)}'");
-
-            return RedirectToIndex();
+            return await SaveAsync(
+                () => _service.EditAsync(
+                    model,
+                    files,
+                    addedFiles,
+                    removedFiles,
+                    HttpContext.RequestAborted),
+                () => $"Updated '{mapping.GetTitle(model)}'",
+                () => View("Cms/Edit", validation.Form));
         }
 
         [Route("Remove/{id}")]
@@ -217,10 +215,24 @@ namespace HypnoTech.Cms.Mvc.Controllers
 
             TClass model = await _service.GetByIdAsync(id, HttpContext.RequestAborted);
 
-            await _service.RemoveAsync(id, HttpContext.RequestAborted);
+            return await SaveAsync(
+                () => _service.RemoveAsync(id, HttpContext.RequestAborted),
+                () => $"Removed '{mapping.GetTitle(model)}'",
+                RedirectToIndex);
+        }
 
-            _flashMessage.Confirmation($"Removed '{mapping.GetTitle(model)}'");
-
+        private async Task<IActionResult> SaveAsync(Func<Task> write, Func<string> confirmation, Func<IActionResult> conflictResult)
+        {
+            try
+            {
+                await write();
+            }
+            catch (RouteConflictException conflict)
+            {
+                _flashMessage.Danger(conflict.Message);
+                return conflictResult();
+            }
+            _flashMessage.Confirmation(confirmation());
             return RedirectToIndex();
         }
 
