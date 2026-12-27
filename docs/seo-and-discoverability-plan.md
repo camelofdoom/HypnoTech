@@ -1,0 +1,165 @@
+# HypnoTech v1.3 SEO and discoverability enhancement plan
+
+**Status — planned for v1.3.** The baseline is [HypnoTech 1.2.0](releases/v1.2.0.md). All six phases are in scope. Implementation has yet to start and proposed API names are illustrative.
+
+**Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
+
+## What to build first
+
+Start with a single server-owned description of each public page. A visitor opening a product directly, following an internal link or using Back should see the same title, canonical URL and structured data. Then protect published URLs when editors rename content. Use Lantern House to verify each milestone as the engine work progresses.
+
+| Order | Deliverable | Depends on | Demo milestone |
+| --- | --- | --- | --- |
+| 1 | Frontend metadata, URLs, navigation and HTTP behaviour | Existing MVC and partial-navigation contracts | Adopt on one detail page and verify direct and partial responses |
+| 2 | Slug history, redirects, sitemaps and crawler controls | Phase 1 canonical rules | Publish an indexable catalogue without losing old links |
+| 3 | Product identity, availability and public pricing | Phase 1 URL generation | Show truthful offers for individual products and variants |
+| 4 | Optional merchant markup and XML feeds | Phase 3 offers and Phase 1 rendering | Pilot a feed while preserving existing merchant IDs |
+| 5 | Optional CMS SEO editor, diagnostics and image metadata | Phase 1 metadata and Phase 2 slug rules | Let editors review generated values and override exceptions |
+| 6 | Provider-neutral browser events | Phase 1 navigation and existing Ecommerce lifecycle | Replace site-specific observation of basket and payment state |
+
+Phases 2 and 3 can proceed in parallel after the URL contract is agreed. Phase 5 can follow Phase 2 independently of merchant feeds. Browser events can be developed and tested separately within v1.3. Include the minimum admin inputs for availability and identifiers in Phase 3 so a store can use them immediately.
+
+### Ownership
+
+Follow the [module boundaries](architecture.md). Keep public read models independent of CMS assemblies and form registrations.
+
+| Owner | Responsibilities |
+| --- | --- |
+| Frontend | Resolve page metadata, generate public URLs, render and update the head, handle redirects and publish discovery endpoints |
+| CMS and persistence adapters | Opt-in editing, validation, slug history and change timestamps, with provider-neutral read contracts |
+| Ecommerce and Media | Supply product, variant, price, delivery and image facts using their own services. Contribute public URLs through optional providers |
+| Consuming website | Decide which records are public, route templates, editorial wording, brand, language, supported markets, policies, approved external profiles and analytics provider |
+| Music catalogue host | Own artist, album, edition, recording, composition and lyrics relationships, publication rights, catalogue-specific links and original content for search and AI discovery |
+
+Use [Lantern House](../examples/README.md) and synthetic records for engine examples and tests. Keep private site code, data, branding, merchant accounts and tracker IDs outside the engine.
+
+## 1. One page head for direct and partial navigation
+
+### Current gaps
+
+- [AjaxPartialViewResult](../src/Frontend/HypnoTech.Frontend/Ajax/AjaxPartialViewResult.cs) reads title, description and page script from the rendered view. It declares a canonical property but does not populate it. It strips line breaks and tabs from HTML and maps non-404 results to 200, which can overwrite a 500.
+- [The executor](../src/Frontend/HypnoTech.Frontend/Ajax/AjaxPartialViewResultExecutor.cs) builds a canonical from the configured origin and the complete request path and query. It lowercases the entire value and ignores a view's canonical override.
+- [The Navigo client](../src/Frontend/HypnoTech.Frontend.Frontend/js/site.js) always adds the site name, assumes the canonical and capitalised `Description` elements exist, and leaves social metadata untouched. An earlier slow response can replace a newer page.
+
+### Proposed contract
+
+- [ ] Introduce an opt-in `PageMetadata` model, a resolver and a `<hypnotech-metadata>` Razor tag helper. Resolve after the view has supplied its values. Use explicit page overrides first, generated host values second and site defaults last. Distinguish an omitted value from an intentional suppression.
+- [ ] Support the final title, plain-text description, canonical, robots directives, language alternatives, Open Graph, social cards, absolute image URL, alt text and dimensions. Support multiple JSON-LD objects per page. Keep object construction in the owning module or host. Use an HTML-safe JSON serializer that preserves schema keys, including `@context` and `@id`. Never insert arbitrary CMS-provided head HTML.
+- [ ] Apply a configurable title policy once on the server. Offer an editorial preset targeting 50 characters and warning above 55, counting separators and branding. Prefer specific names and distinguishing formats, drop optional branding first and never automatically truncate names. These are host preferences. [Google's title guidance](https://developers.google.com/search/docs/appearance/title-link) describes display-width constraints.
+- [ ] Render the complete head in initial HTML. Add a structured metadata object to the partial response alongside the five [existing fields](frontend-integration.md#controller-contract). Preserve legacy title semantics and `ViewData` fallback for hosts without the new helper. Avoid duplicate head tags during adoption.
+- [ ] Have the router reconcile only engine-managed elements. Create missing tags, update changed values and remove obsolete alternates, images, robots directives and JSON-LD. Preserve unrelated head content, persistent player and basket. Keep the previous behaviour for old responses. Ignore superseded requests, including late failures, before updating content, running scripts or publishing events.
+- [ ] Preserve significant whitespace in partial HTML and the actual response status. Keep partial responses `no-store`. Ensure caches distinguish full HTML from partial JSON by merging `X-Partial-Request` into `Vary` on negotiable responses. Handle redirects to a new canonical path consistently in browser history. Fall back to a full navigation if the response cannot be safely applied.
+
+### Public URL policy
+
+Use a host-configured, validated public origin and route generation for absolute links. Document how `CanonicalUrl`, `HostURL` and CMS public base settings relate. Warn about conflicting public origins. Preserve separate operational URLs for payments, mail and callbacks. Never infer the public origin from an untrusted request host.
+
+Prefer an explicit approved canonical, then the resolved content route and its allowed parameters. Preserve case-sensitive values, encode once and drop fragments. Share this policy across the head, social URLs, sitemap and merchant links. Keep a selectable variant landing URL distinct from the product canonical. See [canonical consolidation](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls).
+
+| Request or state | Expected behaviour |
+| --- | --- |
+| `/shop/print?utm_source=mail&gclid=123` | Canonical path is `/shop/print`. Unknown and tracking parameters are dropped by default |
+| `/shop/print?option=AbC123` | Retain the option in the offer link and preselect it. Use the base canonical for a single-page group |
+| First and later archive pages | Omit `?page=1`, retain validated `?page=2` and return 404 for nonexistent pages |
+| Checkout, payment returns and receipts | Suppress canonical and social URLs. Apply `noindex` and preserve or extend existing no-store coverage. Exclude transaction data from metadata and diagnostics |
+| Missing page or server error | Preserve 404 or 500. Remove the previous page's offer and indexing metadata |
+
+**Acceptance** — compare direct HTML with the final DOM after detail → listing → missing page → Back → Forward. Test two requests completing out of order, missing head elements, old and new response formats, Unicode, embedded closing script tags and multiline content. Verify a direct request with JavaScript disabled. Confirm one final title, no duplicate suffix, correct status and no stale structured data.
+
+## 2. Keep published URLs stable and discoverable
+
+### Slugs and redirects
+
+[GenerateSlug](../src/Common/HypnoTech.Common/Extensions/StringExtensions.cs) strips characters and truncates at 60 characters. [Merchandise](../src/Ecommerce/HypnoTech.Ecommerce/Startup/StartupBuilderExtensions.cs) and [gallery](../src/Media/HypnoTech.Media/Startup/StartupExtensions.cs) mappings generate slugs from editable text. Two names can produce the same result.
+
+- [ ] Add an opt-in slug policy per route family. Preserve existing slugs on ordinary edits. Allow reviewed manual changes and optional regeneration. Reject empty or reserved paths and resolve generated collisions deterministically, including concurrent saves. Enforce uniqueness across current paths and aliases within each host, route and language scope.
+- [ ] Record previous paths against permanent content IDs. Resolve old URLs directly to the current published route with a single 301 for GET and HEAD. Prevent loops, external targets and alias reuse. Let hosts report dependent changes such as a parent rename affecting many child URLs. Support importers and bulk updates as well as CMS saves.
+- [ ] Provide a dry-run report for conflicting current paths, redirects, missing targets and proposed changes. Keep published URLs intact on upgrade. Plan an optional CMS screen to review and maintain redirects. Define deletion behaviour explicitly. Missing or unpublished records should never redirect to unrelated content.
+
+### Discovery endpoints
+
+- [ ] Offer an async `ISitemapProvider` contract. Hosts register public content routes. Optional Ecommerce and Media providers contribute products, non-empty galleries and eligible video pages. Return canonical locations, optional public images and trustworthy modification dates. Introduce the timestamp contract here, even if CMS population comes later.
+- [ ] Generate escaped [sitemap XML and indexes](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) with [image support](https://developers.google.com/search/docs/crawling-indexing/sitemaps/image-sitemaps), deterministic deduplication, bounded batches and splitting by size and count. Cache separately per public host. Invalidate on publication, slug, visibility and image changes. Omit unknown `lastmod` values.
+- [ ] Include only indexable, successful canonical pages. Exclude aliases, errors, checkout, APIs, private data, fragments and duplicate option URLs. Support a configurable public `robots.txt` with sitemap discovery and environment-specific rules. Respect existing static files and reverse-proxy ownership. Distinguish crawl controls from [indexing directives](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag) and access controls. Leave AI crawler preferences to hosts.
+
+**Acceptance** — rename a document twice, then its parent. All old URLs reach the final page in one redirect. Test conflicting slugs, a failed save, deletion, republishing and concurrent edits. Parse a split sitemap and compare entries with public routes. Confirm a preview host cannot advertise the public catalogue or override proxy exclusions.
+
+## 3. Make products and public offers consistent
+
+[MerchItem](../src/Ecommerce/HypnoTech.Ecommerce.Models/MerchItem.cs) hardcodes a merchandise route in `SetFullUrl`. [MerchOption](../src/Ecommerce/HypnoTech.Ecommerce.Models/MerchOption.cs) exposes ID and name. [BasketPricing](../src/Ecommerce/HypnoTech.Ecommerce.Models/Basket/BasketPricing.cs) detects missing items and invalid options but has no explicit sold-out state.
+
+- [ ] Add optional fields and corresponding admin controls. Preserve existing document and option IDs. Keep established merchant identifiers stable when a name, route, price or option order changes. Allow a host-supplied mapping for historical feed IDs.
+
+| Data | Product | Variant |
+| --- | --- | --- |
+| SKU, GTIN such as EAN or UPC, manufacturer part number | Verified product identifiers | Distinct identifiers for separately sold variants |
+| Brand, condition and merchant inclusion | Explicit product values | Inherit applicable values and allow exclusion |
+| Availability | Sellable or sold out | Can restrict a sellable parent. A disabled parent blocks every option |
+| Size, colour and image | Existing image and optional shared attributes | Explicit variant attributes and optional replacement image |
+
+- [ ] Distinguish an unreviewed legacy record from verified availability. Preserve existing purchasing behaviour on upgrade. Require an explicit catalogue review or host policy before exporting availability. Merchant exclusion must leave an otherwise sellable item purchasable.
+- [ ] Apply availability consistently to buttons, option selection, basket validation, reward choices, checkout and payment retries. Recheck before starting payment and handle stale baskets visibly. Continue reconciling payments already taken. Quantity tracking, reservations and warehouse management are separate future work.
+- [ ] Replace new uses of `SetFullUrl` with host route generation. Keep the legacy method for compatibility. Validate an option against its parent and select its price, image and basket value on initial load. Reject invalid option URLs.
+- [ ] Provide an explicit anonymous catalogue quote for a product, option, destination and time. Reuse [promotion pricing](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/PromotionService.cs) and [checkout delivery calculations](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/CheckoutService.cs). Exclude the pending shopper's reserved uses, codes, rewards and multi-item savings. Respect real public usage limits, scheduled sales and unconditional one-item delivery discounts.
+- [ ] Return regular and current price, currency, sale dates when known, availability, standard delivery cost and any reason a quote cannot be published. A missing postage profile must never imply free shipping. Batch catalogue reads and refresh cached quotes when sales start, expire or become unavailable.
+
+**Acceptance** — compare an anonymous product page, single-item checkout and public quote for each fixture. Cover a limited sale with a reserved last use, a code, a quantity discount, a free-delivery threshold, tracked delivery, missing postage and a sold-out option. The same public quote must result with or without a pending checkout cookie.
+
+## 4. Generate merchant markup and feeds from one offer
+
+Consider an optional `HypnoTech.Ecommerce.Merchandising` package. Keep provider-neutral quotes in Ecommerce. Isolate Google-specific field mapping, validation and XML output so hosts can adopt structured data independently of feeds.
+
+- [ ] Build one merchant product representation from Phase 3. Emit [Product and Offer](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing) for eligible detail pages and [ProductGroup with variants](https://developers.google.com/search/docs/appearance/structured-data/product-variants) for genuine selectable options. Reuse the Phase 1 serializer. Keep distinct products separate.
+- [ ] Provide an opt-in Google Merchant Centre XML endpoint using the [product data specification](https://support.google.com/merchants/answer/7052112?hl=en-GB). Generate one row per eligible offer. Include stable IDs and group IDs, selected links, images, price and sale fields, condition, availability, verified identifiers and supported shipping terms. Let hosts choose route, seller, markets, account-level shipping and returns policies.
+- [ ] Suppress purchasable offers for disabled stores, preview hosts and external-only listings. Distinguish temporary sold-out items from unpublished products. Avoid invented identifiers, colours, brands and delivery promises. Make skipped rows, invalid data and duplicate IDs visible through a private validation report.
+- [ ] Compare a candidate feed with a synthetic historical fixture before switching a consumer. Report ID changes, missing variants, price drift and differences in shipping or availability. Keep the old endpoint available for rollback and avoid registering two competing scheduled sources.
+
+**Acceptance** — test a simple product, two distinct editions, a grouped size/colour product, a timed sale and a temporarily unavailable variant. Parse both JSON-LD and XML and assert parity with the page and quote. Validate escaped content and stable IDs after renames. Consumer owners handle live account verification and feed submission separately.
+
+## 5. Give editors optional controls and diagnostics
+
+- [ ] Offer a fluent mapping extension such as `EnableSeo()`. Generate useful metadata without requiring manual fields. Support title and description overrides, a slug editor linked to Phase 2, social image and alt text, indexing preference, and an advanced canonical override with destination validation.
+- [ ] Show the final generated title and description beside an illustrative search preview. Count branding and separators. Warn about missing or duplicate values and long titles. Distinguish editorial warnings from blocking URL collisions. Never promise an exact search display.
+- [ ] Extract readable plain text from rich content, preserving word boundaries and decoding entities once. Capture creation and meaningful modification times. Keep publication dates separate. Account for related content that changes the rendered page.
+- [ ] Extend Media with optional image dimensions, contextual alt text, captions and preview selection. Read dimensions at upload or during a controlled backfill. Preserve existing image paths and support intentionally empty alt text for decorative use.
+
+**Acceptance** — demonstrate an existing unmapped form, an opted-in form with generated defaults, a manual override and clearing that override. Confirm the preview matches the public resolver and that timestamp and image changes reach sitemap and social metadata.
+
+## 6. Publish analytics events at the source
+
+Extend the [existing event bus](../src/Frontend/HypnoTech.Frontend.Frontend/js/events.js) with optional notifications. Preserve `page-loaded`, `cart:addItem`, `cart:updated` and other current event contracts. Sites translate notifications to their chosen provider. The engine should load no third-party analytics code.
+
+| Proposed event | When to emit |
+| --- | --- |
+| `page:viewed` | Initial page or completed navigation, once the winning response and metadata are applied |
+| `product:viewed` | A host-designated product detail view becomes current |
+| `cart:itemAdded`, `cart:itemRemoved` | A confirmed quantity change, including direct grid additions. Exclude repricing and promotion refreshes |
+| `checkout:started` | First valid non-empty basket on the checkout page |
+| `checkout:paymentStarted` | Payment UI successfully opens or the provider handoff begins |
+| `checkout:paymentFailed`, `checkout:cancelled` | An explicit failure or confirmed cancellation. A page exit alone establishes neither |
+| `checkout:completed` | The returning browser receives a verified paid order confirmation. Exclude pending and unverified returns |
+
+- [ ] Define ordering, retry and deduplication semantics for direct loads, partial navigation, refreshes, restored tabs and multiple processes. Keep payment confirmation authoritative on the server. Browser conversions are estimates because a buyer may never return. Keep order totals and fulfilment independent of tracking success.
+- [ ] Allow only documented, minimal event data. Exclude addresses, email, raw URLs and referrers, payment or session references, order IDs, discount codes and form values. Isolate subscriber failures from navigation and checkout.
+- [ ] Demonstrate a local recording adapter with no outbound traffic. Preserve existing downstream event names when a host migrates. Replace its old observers in the same rollout to prevent double counting.
+
+**Acceptance** — exercise detail-to-purchase and direct-basket journeys, leaving at each step, retries, decline, cancel, delayed confirmation, receipt refresh and a failing subscriber. Confirm no duplicate success event within the defined scope and no sensitive payloads.
+
+## Delivery, compatibility and rollback
+
+1. **Characterise first.** Follow [repository guidance](../AGENTS.md) before changing controllers, mappings, repositories or browser behaviour. Capture existing full and partial responses, routes, slug generation, option ordering and checkout outcomes. Start with [frontend integration tests](../tests/HypnoTech.Demo.IntegrationTests/FrontendAsyncTests.cs) and the demo browser suite.
+2. **Keep adoption incremental.** Preserve public namespaces, assembly names, DI behaviour, existing routes, response fields, asset paths and stored names. Use additive contracts and opt-in registration. Keep I/O asynchronous and propagate cancellation. Test older consumers with the default configuration and an opted-in demo using packaged assets.
+3. **Rehearse storage changes.** Extend [shared persistence contracts](persistence-contracts.md) across both MongoDB versions in the [compatibility matrix](compatibility.md), PostgreSQL and SQL Server. Check old documents with missing fields, edit round trips, nested IDs, alias uniqueness and concurrent writes. Test older readers against new fields before promising downgrade compatibility. Back up, dry-run and verify any backfill. Document restore or down-migration steps before enabling writes.
+4. **Verify each change.** Run applicable [engine tests](../tests/README.md), architecture checks, Release builds and browser tests. Use local protocol stubs for payment and external integrations. Rebuild authored frontend assets with `npm run build:frontend`, review generated bundles and run `npm run check:frontend`. Record executed checks, skipped coverage and remaining risks.
+5. **Roll out by capability.** Pilot metadata on one demo route. Compare direct HTML, partial JSON and the resulting DOM. Review redirects and feed diffs before enabling endpoints. Verify an external package consumer separately. On regression, disable the affected capability, restore the previous renderer or feed and retain published URL aliases and merchant IDs. Never let rollback interrupt payment reconciliation.
+
+### Decisions before implementation
+
+| Decision | Recommended starting point |
+| --- | --- |
+| How should sites adopt metadata? | Opt in through the shared helper, retain the old partial response and support legacy `ViewData` |
+| Where should URL history live? | A provider-backed alias store keyed by route scope and permanent content ID, readable without the CMS |
+| Where should editor overrides live? | Prefer optional host-mapped fields. Evaluate separate storage for hosts with immutable content models |
+| How much inventory support is needed? | Explicit sellability and per-option restrictions first. Defer quantity reservation |
+| When should merchandising become a package? | Validate the shared offer contract in Lantern House before finalising the package boundary |
+| What does purchase deduplication guarantee? | Define the time window and process scope before exposing the event. Keep analytics independent of order processing |
