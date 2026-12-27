@@ -292,8 +292,8 @@ callback can retain a use. There is no automatic timer for unknown outcomes.
 
 Linux is the required development/CI and supported production platform. The CI
 workflow also builds and runs the container-free suites on standard
-Windows and Intel macOS runners as informative, non-blocking portability checks. Those
-jobs are visibility, not support claims; only the required Linux jobs gate releases.
+Windows runners as an informative, non-blocking portability check. Only the required
+Linux jobs gate releases.
 
 MongoDB-backed CI jobs run on the standard Ubuntu 22.04 runner. The required Release
 build and container-free suites run on Ubuntu 24.04. See [CI](ci.md) for the runner

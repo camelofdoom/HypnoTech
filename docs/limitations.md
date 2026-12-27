@@ -34,8 +34,8 @@ These limits apply to [HypnoTech 1.2.0](releases/v1.2.0.md).
 ## Platform and deployment
 
 - Linux is the supported production and required CI platform.
-- Windows and Intel macOS receive informative build/unit-test smoke coverage, but are
-  not production support claims.
+- Windows receives informative build and unit-test smoke coverage. The macOS
+  smoke check is paused.
 - The engine bundles are committed and self-hosted. Embedded Checkout loads
   Stripe.js from Stripe when the buyer selects it. Node/npm are required only
   to regenerate or verify authored frontend changes.
