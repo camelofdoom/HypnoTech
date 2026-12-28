@@ -81,6 +81,9 @@ internal static class CatalogueQuoteChecks
         var batch = await catalogue.QuoteAsync([unit, new() { MerchId = "64b700000000000000000002" },
             new() { MerchId = print }, new() { MerchId = print, OptionId = "unknown" }], "GB", now, token);
         var current = batch[0];
+        using var canonical = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = client.BaseAddress };
+        canonical.DefaultRequestHeaders.Host = "localhost:5100";
+        await MerchantChecks.VerifyVariantAsync(canonical, current, token);
         Assert.True(current.CanPublish, current.PublicationIssue);
         Assert.Equal("existing-42", current.MerchantId);
         Assert.Equal("LH-INDIGO", current.Selection.Sku);
@@ -130,6 +133,9 @@ internal static class CatalogueQuoteChecks
             SessionId = session, Fingerprint = "demo", PromotionIds = new[] { sale.Id }
         }));
         Assert.Equal("£14.00", await ProductPriceAsync("stripe_checkout=" + cookie));
+        canonical.DefaultRequestHeaders.Add("Cookie", "stripe_checkout=" + cookie);
+        await MerchantChecks.VerifyVariantAsync(canonical, anonymous, token);
+        canonical.DefaultRequestHeaders.Remove("Cookie");
         accessor.HttpContext = new DefaultHttpContext();
         try
         {
@@ -142,7 +148,8 @@ internal static class CatalogueQuoteChecks
             Assert.All(cards, item => Assert.Equal(14m, item.UnitPrice));
             var withCookie = Assert.Single(await shopper.GetRequiredService<ICatalogueQuoteService>()
                 .QuoteAsync([unit], "GB", now, token));
-            Assert.Equal(anonymous with { Selection = withCookie.Selection }, withCookie);
+            Assert.Equal(anonymous with { Selection = withCookie.Selection, PriceLine = withCookie.PriceLine }, withCookie);
+            Assert.Equal(anonymous.PriceLine.UnitPrice, withCookie.PriceLine.UnitPrice);
             Assert.Equal(anonymous.Available, withCookie.Available);
             Assert.Equal(anonymous.RegularPrice, withCookie.RegularPrice);
         }
@@ -184,16 +191,19 @@ internal static class CatalogueQuoteChecks
         Assert.False(missing.CanPublish);
         Assert.Contains("postage", missing.PublicationIssue);
         Assert.Null(missing.StandardDelivery);
+        Assert.Empty(await MerchantChecks.FeedAsync(canonical, token));
         Assert.Null(await checkout.GetCheckoutDetailsAsync(summary, token));
         await collection.UpdateOneAsync(filter, update.Set("postageprofile", "Small parcel")
             .Set("options.1.availability", "SoldOut").Set("options.1.price", "16.75"), cancellationToken: token);
         var sold = await QuoteAsync(now);
         Assert.True(sold.CanPublish);
+        await MerchantChecks.VerifyVariantAsync(canonical, sold, token);
         Assert.False(sold.Available);
         Assert.Equal("Sold out", await ProductPriceAsync());
         Assert.Equal(16.75m, sold.CurrentPrice);
         Assert.Single((await checkout.GetCheckoutDetailsAsync(summary, token)).UnavailableItems);
         await collection.UpdateOneAsync(filter, update.Unset("options.1.availability")
             .Unset("options.1.price"), cancellationToken: token);
+        await MerchantChecks.VerifyCatalogueAsync(services, db, canonical, token);
     }
 }

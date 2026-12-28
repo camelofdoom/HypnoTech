@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Description>Optional merchant product markup and Google Merchant Center feeds for HypnoTech.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../HypnoTech.Ecommerce.Frontend/HypnoTech.Ecommerce.Frontend.csproj" />
+    <ProjectReference Include="../../Frontend/HypnoTech.Frontend/HypnoTech.Frontend.csproj" />
+  </ItemGroup>
+</Project>

@@ -38,7 +38,7 @@ public sealed class MetadataNavigationTests(DemoEndToEndFixture fixture) : DemoP
         await Assertions.Expect(original.Locator("[data-option-price='" + Indigo + "']")).ToBeVisibleAsync();
         await Assertions.Expect(original.Locator("link[rel=canonical]")).ToHaveAttributeAsync("href", Fixture.WebsiteUrl + Product);
         var product = await HeadAsync(original);
-        Assert.Contains("Product", product);
+        Assert.Contains("ProductGroup", product);
         await original.GotoAsync(Fixture.WebsiteUrl + "/Shop");
         var listing = await HeadAsync(original);
         var missing = await original.GotoAsync(Fixture.WebsiteUrl + "/shop/missing");

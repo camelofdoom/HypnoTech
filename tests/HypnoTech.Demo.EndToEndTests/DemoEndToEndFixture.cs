@@ -227,6 +227,7 @@ public sealed class DemoEndToEndFixture : IAsyncLifetime
         startInfo.Environment["UploadPath"] = _uploadPath;
         startInfo.Environment["HostURL"] = name == "admin" ? AdminUrl : WebsiteUrl;
         startInfo.Environment["CanonicalUrl"] = WebsiteUrl;
+        startInfo.Environment["GoogleListings__PublishMarkup"] = "true";
         startInfo.Environment["Cms__AdminUrl"] = AdminUrl;
 
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };

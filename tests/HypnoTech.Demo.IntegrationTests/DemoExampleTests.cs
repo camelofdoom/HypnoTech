@@ -121,6 +121,8 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                     $"--Mongo:Port={_mongo.Port}",
                     $"--Mongo:Database={databaseName}",
                     $"--UploadPath={uploadPath}",
+                    "--GoogleListings:PublishMarkup=true",
+                    "--GoogleListings:FeedPath=/merchant.xml",
                     "--Discovery:PublishSitemap=true",
                     "--Discovery:MaxUrls=3",
                     "--Discovery:RobotsRules=User-agent: *",
@@ -149,8 +151,16 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 await CheckBasketAndCheckoutAsync(scope.ServiceProvider);
             }
 
+            using var preview = await client.GetAsync("/shop/lantern-house-risograph?option=64b710000000000000000002", cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+            var previewHtml = await preview.Content.ReadAsStringAsync(cancellationToken);
+            Assert.Contains("application/ld+json", WebUtility.HtmlDecode(previewHtml));
+            Assert.DoesNotContain("schema.org/InStock", previewHtml);
+            using var invalidSelection = await client.GetAsync("/shop/lantern-house-risograph?option=unknown", cancellationToken);
+            Assert.Equal(HttpStatusCode.NotFound, invalidSelection.StatusCode);
+
             // A preview origin must never advertise the configured public catalogue.
-            foreach (var path in new[] { "/sitemap.xml", "/robots.txt", "/articles/unknown" })
+            foreach (var path in new[] { "/sitemap.xml", "/robots.txt", "/articles/unknown", "/merchant.xml" })
             {
                 using var missing = await client.GetAsync(path, cancellationToken);
                 Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);

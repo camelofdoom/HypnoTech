@@ -10,6 +10,7 @@ using HypnoTech.Ecommerce.Dal.MongoDb;
 using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Startup;
+using HypnoTech.Ecommerce.GoogleListings;
 using HypnoTech.EntityFrameworkCore.PostgreSql;
 using HypnoTech.EntityFrameworkCore.SqlServer;
 using HypnoTech.Frontend.Metadata;
@@ -21,6 +22,7 @@ using HypnoTech.MongoDb;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -56,6 +58,16 @@ public sealed class Startup
         services.AddEcommerce(Configuration, catalogue => catalogue
             .WithDefaultBrand("Lantern House")
             .WithDefaultCondition(ProductCondition.New));
+        services.AddGoogleListings(options =>
+        {
+            options.Seller = "Lantern House";
+            options.ShopPath = "/Shop";
+            options.PublishMarkup = Configuration.GetValue<bool>("GoogleListings:PublishMarkup");
+            options.FeedPath = Configuration["GoogleListings:FeedPath"];
+            options.Markets.Add(new("GB", "Standard post"));
+            options.ProductPath = (links, product, option) =>
+                links.GetPathByAction("Details", "Shop", new { slug = product.Slug, option });
+        });
         services.AddDemoDiscovery(Configuration);
         services.AddScoped<CheckoutConfiguration, DemoPaymentSafety>();
 
@@ -135,6 +147,7 @@ public sealed class Startup
             await next();
         });
 
+        app.UseGoogleMerchantFeed();
         app.ConfigureHypnoTech(Environment, Configuration);
     }
 

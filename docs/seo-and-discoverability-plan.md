@@ -1,6 +1,6 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — v1.3 in development.** Phases 1–3 are implemented in the engine and Lantern House. Phases 4–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
+**Status — v1.3 in development.** Phases 1–4 are implemented in the engine and Lantern House. Phases 5–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
 
 **Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
 
@@ -180,14 +180,52 @@ These defaults apply at read time. The last two calls are independent policy dec
 
 ## 4. Generate merchant markup and feeds from one offer
 
-Consider an optional `HypnoTech.Ecommerce.Merchandising` package. Keep provider-neutral quotes in Ecommerce. Isolate Google-specific field mapping, validation and XML output so hosts can adopt structured data independently of feeds.
+**Implemented in [HypnoTech.Ecommerce.GoogleListings](../src/Ecommerce/HypnoTech.Ecommerce.GoogleListings).** The optional package maps Phase 3 quotes to Google listings. Existing applications keep their CMS forms, storefront, database and routes. This phase adds no stored fields, migrations, scheduled jobs or outbound Google calls.
 
-- [ ] Build one merchant product representation from Phase 3. Emit [Product and Offer](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing) for eligible detail pages and [ProductGroup with variants](https://developers.google.com/search/docs/appearance/structured-data/product-variants) for genuine selectable options. Reuse the Phase 1 serializer. Keep distinct products separate.
-- [ ] Provide an opt-in Google Merchant Centre XML endpoint using the [product data specification](https://support.google.com/merchants/answer/7052112?hl=en-GB). Generate one row per eligible offer. Include stable IDs and group IDs, selected links, images, price and sale fields, condition, availability, verified identifiers and supported shipping terms. Let hosts choose route, seller, markets, account-level shipping and returns policies.
-- [ ] Suppress purchasable offers for disabled stores, preview hosts and external-only listings. Distinguish temporary sold-out items from unpublished products. Avoid invented identifiers, colours, brands and delivery promises. Make skipped rows, invalid data and duplicate IDs visible through a private validation report.
-- [ ] Compare a candidate feed with a synthetic historical fixture before switching a consumer. Report ID changes, missing variants, price drift and differences in shipping or availability. Keep the old endpoint available for rollback and avoid registering two competing scheduled sources.
+- [x] Generate [Product and Offer](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing) or [ProductGroup with variants](https://developers.google.com/search/docs/appearance/structured-data/product-variants) through Phase 1 page metadata. Distinct editions with separate product IDs stay separate.
+- [x] Generate RSS XML with one row per eligible offer using the [Merchant Center product data specification](https://support.google.com/merchants/answer/7052112?hl=en-GB). Hosts choose the endpoint, seller, destinations, shipping and returns settings.
+- [x] Suppress offers for disabled stores, preview origins, unpublished and external-only listings. Publish reviewed sold-out items as unavailable. Report rejected items and collisions privately.
+- [x] Compare a candidate catalogue with synthetic historical rows by persistent product and option IDs. Cover changes to offer and group IDs, missing variants, regular and sale prices, stock and shipping.
 
-**Acceptance** — test a simple product, two distinct editions, a grouped size/colour product, a timed sale and a temporarily unavailable variant. Parse both JSON-LD and XML and assert parity with the page and quote. Validate escaped content and stable IDs after renames. Consumer owners handle live account verification and feed submission separately.
+### Enable either output
+
+Reference the package in the website and register it alongside Phase 1 page metadata and `AddEcommerce`. The [demo startup](../examples/HypnoTech.Demo.Website/Startup.cs) reads both switches from configuration. Both outputs default to off.
+
+```csharp
+using HypnoTech.Ecommerce.GoogleListings;
+using Microsoft.AspNetCore.Routing;
+
+services.AddGoogleListings(options =>
+{
+    options.Seller = "Lantern House";
+    options.Markets.Add(new("GB", "Standard post"));
+    options.ProductPath = (links, item, option) =>
+        links.GetPathByAction("Details", "Shop", new { slug = item.Slug, option });
+
+    options.PublishMarkup = true;
+    options.ShopPath = "/Shop";
+    options.FeedPath = "/merchant.xml";
+});
+```
+
+- **Page markup** — call `MerchantCatalogue.PageAsync` with the request, loaded product, current instant and request cancellation token. Use its prices for the visible page and pass its JSON-LD node to `PageMetadata.JsonLd`. Keep the existing rendering fallback when the result or markup is absent. See the [product view](../examples/HypnoTech.Demo.Website/Views/Shop/Details.cshtml). The quote service accepts preloaded products through `QuoteProductsAsync`. Existing custom implementations can continue to implement `QuoteAsync`.
+- **XML feed** — call `app.UseGoogleMerchantFeed()` before MVC handles the route. Leave `FeedPath` unset to skip it. A configured path accepts GET and HEAD on the canonical origin only. The endpoint serves the current catalogue without a persistent cache. Configure trusted proxy handling before checking scheme and host.
+- **Publication policy** — both outputs require Ecommerce to be enabled. Set `StoreOpen` for extra store-wide restrictions and supply `IsPublished` and `ExternalOnly` for site-specific visibility rules. The host still owns access to the underlying pages. Explicit Phase 3 inclusion and known stock are required. Missing or invalid prices, condition, destination rates, landing links, images and malformed GTINs can exclude offers. A checksum cannot confirm that a GTIN belongs to the product.
+- **Variants** — return a local product path for a null option and a distinct selected path for each option. Supply genuine size or colour values that distinguish the choices. The demo keeps the parent canonical and opens each selected option without JavaScript. Use `CatalogueOptions.HistoricalMerchantId` and `MerchantOptions.GroupId` to preserve established IDs. Provide stable mappings when source IDs exceed the 50-character limit. Never truncate them.
+- **Markets** — quote one public unit per destination at the same instant. Each configured market needs a supported checkout rate and consistent GBP prices. Use `AccountShipping: true` on a market to omit item-level shipping details. Supply `DeliveryDays` only for known handling and transit ranges. Leave `ReturnPolicyLabel` unset for account defaults or use an existing Merchant Center label. Delivery times and return policies remain host decisions.
+
+### Review and switch a feed
+
+1. Run `await catalogue.ReviewAsync(at, cancellationToken)` in a trusted service scope. Review `Issues` before enabling either output. The full review checks duplicate IDs across products and omits collisions from the feed. A detail request checks only the loaded product. No public diagnostics route exists.
+2. Save `report.Snapshot()` privately and use `report.Compare(previous)` with historical rows keyed by source product and option IDs. Reconcile differences, open the selected URLs and check images, prices, stock and checkout delivery costs. [Merchant checks](../tests/HypnoTech.Demo.IntegrationTests/MerchantChecks.cs) exercise this workflow with synthetic data, escaped descriptions, distinct editions, renames, size and colour variants, timed sales and sold-out choices. [Browser tests](../tests/HypnoTech.Demo.EndToEndTests/MetadataNavigationTests.cs) compare direct and partial navigation.
+3. Keep the old endpoint available during the pilot. After owner approval, switch the existing scheduled source to the verified URL. Keep only one schedule active. To roll back, restore the old URL, unset the candidate `FeedPath` and disable `PublishMarkup` independently if needed. Preserve ID mappings.
+4. Consumer owners verify the live domain, crawlable images, product identifiers, account policies and Google diagnostics before submission. The fictional demo uses local assets and must stay out of Merchant Center.
+
+### Phase 4 verification
+
+- `npm run check:frontend`, `git diff --check` and `./tests/run-solution-tests.sh` passed. The Release build produced zero warnings and errors. All 267 tests passed with zero skips, including both MongoDB targets, relational contracts, local payment stubs and Chromium. `dotnet pack` also produced a local test package with both expected frontend dependencies. No release version changed.
+- All four `MetadataNavigationTests` also passed on Firefox with PostgreSQL and Chromium with SQL Server. The additional WebKit run could not launch on Fedora because `libicu74` and `libjpeg-turbo8` were missing. Use the [Ubuntu browser job](../tests/README.md) for WebKit verification.
+- No consumer site, external merchant account, live payment service or scheduled feed was changed.
 
 ## 5. Give editors optional controls and diagnostics
 
@@ -234,5 +272,5 @@ Extend the [existing event bus](../src/Frontend/HypnoTech.Frontend.Frontend/js/e
 | Where should URL history live? | A provider-backed alias store keyed by route scope and permanent content ID, readable without the CMS |
 | Where should editor overrides live? | Prefer optional host-mapped fields. Evaluate separate storage for hosts with immutable content models |
 | How much inventory support is needed? | Explicit sellability and per-option restrictions first. Defer quantity reservation |
-| When should merchandising become a package? | Validate the shared offer contract in Lantern House before finalising the package boundary |
+| Where do Google-specific rules live? | Keep public quotes in Ecommerce and opt into markup and XML independently through `HypnoTech.Ecommerce.GoogleListings` |
 | What does purchase deduplication guarantee? | Define the time window and process scope before exposing the event. Keep analytics independent of order processing |

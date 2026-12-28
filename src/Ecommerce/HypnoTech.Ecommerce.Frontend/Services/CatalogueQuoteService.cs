@@ -26,8 +26,17 @@ public sealed class CatalogueQuoteService(IMerchRepository merch, ICountryReposi
             return [];
         }
 
+        return await QuoteProductsAsync(await merch.GetMerchFlattenedAsync(cancellationToken),
+            selections, countryCode, at, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<CatalogueQuote>> QuoteProductsAsync(IReadOnlyList<MerchItem> catalogue,
+        IReadOnlyList<BasketItemSummary> selections, string countryCode, DateTimeOffset at,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         // One fresh snapshot per batch. Never credit a shopper's pending promotion reservation.
-        var products = (await merch.GetMerchFlattenedAsync(cancellationToken)).ToDictionary(item => item.Id);
+        var products = catalogue.ToDictionary(item => item.Id);
         var country = await countries.GetCountryByCodeAsync(countryCode, cancellationToken);
         var rates = (await postage.GetRatesAsync(cancellationToken)).ToDictionary(profile => profile.Name);
         var offers = await CataloguePricing.ReadAsync(ecommerce.Value, promotions, cancellationToken);
@@ -61,7 +70,7 @@ public sealed class CatalogueQuoteService(IMerchRepository merch, ICountryReposi
                 _ => null
             };
             results.Add(new(selection, id, selection.Price.HasValue ? item.UnitPrice : null, cost,
-                sale?.StartsAt, sale?.EndsAt, issue));
+                sale?.StartsAt, sale?.EndsAt, issue) { PriceLine = item });
         }
         return results;
     }

@@ -1,7 +1,10 @@
 @model MerchItem
+@inject HypnoTech.Ecommerce.GoogleListings.MerchantCatalogue Merchants
 @inject HypnoTech.Ecommerce.Frontend.Services.Interfaces.IPromotionService Promotions
 @{
-    var prices = await Promotions.GetProductPricesAsync(Model, Context.RequestAborted);
+    var page = await Merchants.PageAsync(Context.Request, Model, DateTimeOffset.UtcNow, Context.RequestAborted);
+    var prices = page?.Prices is { Count: > 0 } lines && lines.All(line => line != null)
+        ? lines : await Promotions.GetProductPricesAsync(Model, Context.RequestAborted);
     var selected = ViewData["SelectedOptionId"] as string
         ?? (prices.FirstOrDefault(p => p.CanBuy) ?? prices.First()).Summary.OptionId;
     var selection = MerchSelection.Resolve(Model, selected);
@@ -13,7 +16,7 @@
         CanonicalUrl = Url.Action("Details", "Shop", new { slug = Model.Slug }),
         Image = new SocialImage(selection.ImagePath, Model.Name),
         OpenGraphType = "product",
-        JsonLd = [new Dictionary<string, string>
+        JsonLd = [page?.JsonLd ?? new Dictionary<string, string>
         {
             ["@context"] = "https://schema.org",
             ["@type"] = "Product",
