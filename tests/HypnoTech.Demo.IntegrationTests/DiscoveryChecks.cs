@@ -112,12 +112,13 @@ internal static class DiscoveryChecks
             Assert.Equal(HttpStatusCode.MovedPermanently, redirect.StatusCode);
             Assert.Equal("/articles/spring", redirect.Headers.Location.OriginalString);
         }
-        var refreshed = await ReadIndexAsync(client, token);
+        var refreshed = await ReadIndexAsync(client, token, expectModification: true);
         Assert.Contains(origin + "/articles/spring", refreshed);
         Assert.DoesNotContain(origin + current, refreshed);
+        await SeoChecks.VerifyAsync(provider, client, id, token);
     }
 
-    private static async Task<List<string>> ReadIndexAsync(HttpClient client, CancellationToken token)
+    private static async Task<List<string>> ReadIndexAsync(HttpClient client, CancellationToken token, bool expectModification = false)
     {
         XNamespace sitemap = "http://www.sitemaps.org/schemas/sitemap/0.9";
         XNamespace images = "http://www.google.com/schemas/sitemap-image/1.1";
@@ -125,15 +126,18 @@ internal static class DiscoveryChecks
         Assert.Equal(sitemap + "sitemapindex", index.Root.Name);
         var locations = new List<string>();
         var hasImages = false;
+        var changed = new List<string>();
         foreach (var part in index.Root.Elements(sitemap + "sitemap"))
         {
             var link = new Uri(part.Element(sitemap + "loc").Value);
             var file = XDocument.Parse(await client.GetStringAsync(link.PathAndQuery, token));
             Assert.InRange(file.Root.Elements(sitemap + "url").Count(), 1, 3);
-            Assert.Empty(file.Descendants(sitemap + "lastmod"));
+            changed.AddRange(file.Descendants(sitemap + "url").Where(url => url.Element(sitemap + "lastmod") != null)
+                .Select(url => new Uri(url.Element(sitemap + "loc").Value).AbsolutePath));
             hasImages |= file.Descendants(images + "loc").Any();
             locations.AddRange(file.Descendants(sitemap + "loc").Select(node => node.Value));
         }
+        Assert.Equal(expectModification ? new[] { "/", "/articles", "/articles/spring" } : [], changed.Order().ToArray());
         Assert.True(hasImages);
         Assert.Equal(locations.Count, locations.Distinct().Count());
         return locations;

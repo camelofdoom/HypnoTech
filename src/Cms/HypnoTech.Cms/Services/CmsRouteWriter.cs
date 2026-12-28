@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Cms.Contracts.Interfaces;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Dal.Routing;
+using HypnoTech.Common.Search;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HypnoTech.Cms.Services;
@@ -28,18 +30,36 @@ public static class CmsRouteRegistration
 
 public sealed class CmsRouteWriter<T>(IPublicRouteRepository store, CmsSlugPolicy<T> policy) where T : class
 {
-    internal Task SaveAsync(ICmsRepository<T> repository, T model, bool insert, CancellationToken cancellationToken) =>
+    internal string Slug(T model) => policy.Slug(model);
+
+    internal async Task CheckSlugAsync(ICmsRepository<T> repository, string id, string slug, CancellationToken token)
+    {
+        var batch = await new PublicRoutes(store).ReadAsync(policy.Scope, token);
+        await ImportExistingAsync(repository, batch, token);
+        if (slug.Contains('/')) throw new RouteConflictException("Enter just the final part of the URL.");
+        batch.Set(new(id ?? Guid.NewGuid().ToString("N"), policy.Scope.Prefix + "/" + slug, SlugMode.Manual));
+    }
+
+    internal Task SaveAsync(ICmsRepository<T> repository, T model, bool insert, string requested, CancellationToken cancellationToken) =>
         new PublicRoutes(store).UpdateAsync(policy.Scope, async (batch, token) =>
         {
             await ImportExistingAsync(repository, batch, token);
             var mapping = FormClassMapping.GetMapping<T>();
             var id = insert ? Guid.NewGuid().ToString("N") : mapping.GetId(model);
-            var reviewed = policy.ReviewedSlug(model);
+            var reviewed = requested ?? policy.ReviewedSlug(model);
+            if (requested?.Contains('/') == true)
+                throw new RouteConflictException("Enter just the final part of the URL.");
             var mode = reviewed != null ? SlugMode.Manual :
                 insert || policy.Regenerate(model) ? SlugMode.Generate : SlugMode.Preserve;
             var prefix = policy.Scope.Prefix + "/";
+            var previous = mapping.Seo == null || insert ? null : batch.Entries.FirstOrDefault(row => row.Id == id);
             var route = batch.Set(new(id, prefix + (reviewed ?? policy.Slug(model)), mode, policy.IsPublished(model)));
             policy.SetSlug(model, route.Path[prefix.Length..]);
+            if (previous != null && previous.Path != route.Path && model is ISeoPage page)
+            {
+                page.Seo ??= new();
+                page.Seo.ModifiedUtc = page.Seo.ListingModifiedUtc = DateTime.UtcNow;
+            }
             if (insert)
             {
                 await repository.AddAsync(model, token);

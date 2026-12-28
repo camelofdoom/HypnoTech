@@ -48,7 +48,7 @@ public sealed class Startup
         services.UseHypnoTech(Environment);
         services.AddPageMetadata(options =>
         {
-            options.SiteName = "Lantern House";
+            options.UseTitleRules(DemoSeo.Titles);
             options.Defaults = new PageMetadata
             {
                 Description = "Lantern House is the fictional public example for the HypnoTech CMS, media and ecommerce engine."

@@ -1,6 +1,6 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — v1.3 in development.** Phases 1–4 are implemented in the engine and Lantern House. Phases 5–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
+**Status — v1.3 in development.** Phases 1–5 are implemented in the engine and Lantern House. Phase 6 remains planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
 
 **Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
 
@@ -229,12 +229,58 @@ services.AddGoogleListings(options =>
 
 ## 5. Give editors optional controls and diagnostics
 
-- [ ] Offer a fluent mapping extension such as `EnableSeo()`. Generate useful metadata without requiring manual fields. Support title and description overrides, a slug editor linked to Phase 2, social image and alt text, indexing preference, and an advanced canonical override with destination validation.
-- [ ] Show the final generated title and description beside an illustrative search preview. Count branding and separators. Warn about missing or duplicate values and long titles. Distinguish editorial warnings from blocking URL collisions. Never promise an exact search display.
-- [ ] Extract readable plain text from rich content, preserving word boundaries and decoding entities once. Capture creation and meaningful modification times. Keep publication dates separate. Account for related content that changes the rendered page.
-- [ ] Extend Media with optional image dimensions, contextual alt text, captions and preview selection. Read dimensions at upload or during a controlled backfill. Preserve existing image paths and support intentionally empty alt text for decorative use.
+**Implemented in Lantern House articles.** Editors can ignore the collapsed **Search and sharing** section. The page uses its title, summary or rich body and existing hero image until an editor chooses an override. Clearing the custom text restores generation. The Artists form demonstrates the unchanged default.
 
-**Acceptance** — demonstrate an existing unmapped form, an opted-in form with generated defaults, a manual override and clearing that override. Confirm the preview matches the public resolver and that timestamp and image changes reach sitemap and social metadata.
+- [x] Opt into search fields using `EnableSeo`. Add advanced URL, indexing and image controls individually.
+- [x] Use shared title and description rules for the illustrative result and the public head. Count the complete title, including branding and separator when present. Flag missing, duplicate and long values. Only validation errors block saving.
+- [x] Preserve word boundaries and decode entities once. Record creation and meaningful changes separately from publication. Derive listing timestamps from the articles those pages display.
+- [x] Measure newly uploaded images after resizing. Preserve existing paths. Support contextual descriptions, decorative images, captions and alternate sharing images.
+
+### Keep the model small
+
+Implement [ISeoPage](../src/Common/HypnoTech.Common/Search/SeoFields.cs) on each opted-in model with one nullable `SeoFields Seo` property. Use the same type for different content models. [Article](../examples/HypnoTech.Demo.Models/Article.cs) contains no presentation methods. [DemoSeo](../examples/HypnoTech.Demo.Models/DemoSeo.cs) defines the site title rules, approved sharing images and the selectors for article title and description. Hosts choose their own defaults.
+
+The [article mapping](../examples/HypnoTech.Demo.Admin/DemoCmsMappings.cs) supplies the values that matter for a public change. Use a value with structural equality, such as an anonymous object of scalar fields. A change to an internal flag can then leave the public date alone.
+
+```csharp
+map.EnableSeo(DemoSeo.Titles, DemoSeo.Articles,
+        a => new { a.Title, a.Summary, a.Body, a.HeroImagePath, a.PublishedAt })
+    .WithListing(a => new { a.Title, a.Summary, a.HeroImagePath, a.PublishedAt })
+    .WithImages(a => a.HeroImagePath,
+        DemoSeo.PreviewImages.ToDictionary(image => image.Path, image => image.Alt))
+    .WithSlug()
+    .WithIndexing()
+    .WithCanonical((_, path, others) => others.Any(article =>
+        article.CanIndex() && path == "/articles/" + article.Slug));
+```
+
+- `EnableSeo` alone gives editors optional title and description fields. `WithListing` tracks changes to values visible on other pages. Sites without listing pages can omit it.
+- `WithImages` connects a mapped image upload and approved alternatives. The existing image remains the default. The decorative checkbox stores empty alt text. Captions belong to the page image and a sharing description can differ. [PageImages](../src/Media/HypnoTech.Media.Frontend/PageImages.cs) returns both uses without altering gallery records. Unsupported image formats and legacy files keep unknown dimensions. Custom upload services can supply dimensions through `AddMeasuredImageAsync`.
+- `WithSlug` requires the Phase 2 `AddCmsRoutes` registration. Leave the new slug blank to preserve the existing path. The editor checks the proposal against the current paths and aliases. The route writer checks again when publishing and keeps the old URL as a redirect. The requested slug is transient.
+- `WithIndexing` lets editors request `noindex`. `WithCanonical` accepts a local path and a host predicate that checks the destination. The demo requires another existing indexable article. Recheck links if a destination is removed, renamed or excluded. A canonical override does not redirect visitors.
+- The [preview](../src/Cms/HypnoTech.Cms/Views/Shared/Cms/Partials/SeoEditor.cshtml) uses the existing authenticated POST, role, action capability and antiforgery checks. **Update preview** submits unsaved text without uploading files or writing a record. Suggestions do not prevent saving. Duplicate checks compare resolved text within the mapped collection. This implementation reads that collection for opted-in forms, so assess the cost for large catalogues before adoption.
+
+### Reuse public rendering and dates
+
+1. Call `UseTitleRules` in `AddPageMetadata` with the same policy as the CMS. The [article view](../examples/HypnoTech.Demo.Website/Views/Articles/Details.cshtml) calls `Model.Images` and `ViewData.SetSeo`. The [shared helper](../src/Frontend/HypnoTech.Frontend/Metadata/SearchPageExtensions.cs) supplies the Phase 1 renderer for both full and partial responses. Search engines can choose different text.
+2. Creation and modification times come from the server. Legacy records keep an unknown creation time. Editing the title or SEO fields leaves the original publication date alone. Article social tags report publication and modification separately. Supply related UTC change times to `SetSeo` and `LatestChange` when records rendered on a detail page also change.
+3. The [demo sitemap](../examples/HypnoTech.Demo.Website/Services/DemoDiscovery.cs) uses `CanIndex` to omit noindex and alternate canonical articles. It includes the hero and selected preview image and uses the same modification time as the page. The homepage takes the latest listing change from its two stories. Each archive page uses its own ten stories. A search-description edit alone does not advance a listing date. Deleting an item leaves no timestamp on the deleted row. Hosts needing a precise deletion date should also track changes to collection membership.
+
+### Phase 5 compatibility and rollback
+
+- Existing CMS routes, permissions, original controls, search fields and sorting stay in place. The opt-in editor uses a separate form section. No registration is needed for unchanged forms. No automated backfill runs.
+- MongoDB keeps the existing `demoArticles` keys and adds an optional `seo` subdocument. See [the demo BSON mappings](../examples/HypnoTech.Demo.Models/DemoMongoModelMappings.cs) for omitting null data and excluding the requested slug. Back up records and upgrade readers before writing new keys.
+- Both demo EF contexts store `Seo` as nullable JSON text. Apply the additive PostgreSQL or SQL Server migration from the demo admin before deploying either app. Other hosts choose their own storage and migrations.
+- To roll back, stop writes, preserve metadata and keep route history. Restore compatible MongoDB documents before starting readers that reject new fields. Retain the SQL column until the previous apps are verified. The down migrations drop it, so export the values first.
+
+### Phase 5 verification
+
+- `npm run build:frontend` rebuilt the CMS scripts. `npm run check:frontend` and `git diff --check` passed. `./tests/run-solution-tests.sh` built Release with zero warnings or errors and passed all 268 tests with zero skips, including Chromium.
+
+- [Demo integration checks](../tests/HypnoTech.Demo.IntegrationTests/SeoChecks.cs) and [metadata tests](../tests/HypnoTech.Demo.IntegrationTests/PageMetadataTests.cs) passed on the default MongoDB 8 fixture and with `DEMO_MONGO_VERSION=9`. They check unchanged dates and protected dimensions, duplicate and length warnings, rejected destinations, image selection, social dates, canonical overrides and sitemap eligibility.
+- The [admin browser journey](../tests/HypnoTech.Demo.EndToEndTests/AdminContentTests.cs) covers a generated title, a preview without saving, a published override, a direct reload, clearing the override, an occupied slug, a redirect and a measured upload. Additional runs passed in Firefox with PostgreSQL and Chromium with SQL Server. WebKit remains for Ubuntu CI.
+- `dotnet-ef migrations has-pending-model-changes` found no outstanding changes in either demo admin context. Both generated rollback scripts were inspected without running them against a database.
+- `dotnet pack` produced temporary local packages. A separate application restored them locally and exercised the shared helpers with two different content models. No package was published and no private consumer was changed.
 
 ## 6. Publish analytics events at the source
 

@@ -92,6 +92,10 @@ namespace HypnoTech.Cms.Mvc.Controllers
                 false,
                 addedFiles,
                 HttpContext.RequestAborted);
+            if (Request.Query.ContainsKey("previewSeo"))
+            {
+                return Preview(validation.Form, FormClassMapping.GetMapping<TClass>().CanAdd);
+            }
             if (!validation.IsValid)
             {
                 return View("Cms/Add", validation.Form);
@@ -136,6 +140,10 @@ namespace HypnoTech.Cms.Mvc.Controllers
                 false,
                 addedFiles,
                 HttpContext.RequestAborted);
+            if (Request.Query.ContainsKey("previewSeo"))
+            {
+                return Preview(validation.Form, FormClassMapping.GetMapping<TClass>().CanDuplicate);
+            }
             if (!validation.IsValid)
             {
                 return View("Cms/Duplicate", validation.Form);
@@ -179,6 +187,10 @@ namespace HypnoTech.Cms.Mvc.Controllers
                 true,
                 addedFiles,
                 HttpContext.RequestAborted);
+            if (Request.Query.ContainsKey("previewSeo"))
+            {
+                return Preview(validation.Form, FormClassMapping.GetMapping<TClass>().CanEdit);
+            }
             if (!validation.IsValid)
             {
                 return View("Cms/Edit", validation.Form);
@@ -219,6 +231,12 @@ namespace HypnoTech.Cms.Mvc.Controllers
                 () => _service.RemoveAsync(id, HttpContext.RequestAborted),
                 () => $"Removed '{mapping.GetTitle(model)}'",
                 RedirectToIndex);
+        }
+
+        private IActionResult Preview(Form form, bool allowed)
+        {
+            if (!allowed || form.Seo == null) return NotFound();
+            return Json(new { preview = form.Seo.Preview, error = form.Seo.Error });
         }
 
         private async Task<IActionResult> SaveAsync(Func<Task> write, Func<string> confirmation, Func<IActionResult> conflictResult)

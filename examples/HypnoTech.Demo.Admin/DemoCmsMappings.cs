@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Linq;
 using HypnoTech.Cms;
 using HypnoTech.Common.Extensions;
+using HypnoTech.Common.Search;
 using HypnoTech.Demo.Models;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -43,6 +45,20 @@ public static class DemoCmsMappings
                 .WithDisplayText("Hero image").Required();
             map.MapCheckboxInputMember(article => article.Featured).IncludeInTable(2);
             map.MapGeneratedMember(article => article.Slug, article => article.Title.GenerateSlug());
+            map.PreserveStoredValues((item, stored) =>
+            {
+                // The date input has no time component. Retain an existing publication instant.
+                if (stored != null && stored.PublishedAt.Date == item.PublishedAt.Date)
+                    item.PublishedAt = stored.PublishedAt;
+            });
+            map.EnableSeo(DemoSeo.Titles, DemoSeo.Articles,
+                    a => new { a.Title, a.Summary, a.Body, a.HeroImagePath, a.PublishedAt })
+                .WithListing(a => new { a.Title, a.Summary, a.HeroImagePath, a.PublishedAt })
+                .WithImages(a => a.HeroImagePath, DemoSeo.PreviewImages.ToDictionary(image => image.Path, image => image.Alt))
+                .WithSlug()
+                .WithIndexing()
+                .WithCanonical((_, path, others) => others.Any(article =>
+                    article.CanIndex() && path == "/articles/" + article.Slug));
             map.SetIcon("fa fa-newspaper");
         });
     }

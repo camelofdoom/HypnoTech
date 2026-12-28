@@ -1,5 +1,8 @@
 using HypnoTech.Cms.EntityFrameworkCore;
+using System.Text.Json;
+using HypnoTech.Common.Search;
 using HypnoTech.Common.Dal.EntityFrameworkCore;
+using HypnoTech.Demo.Models;
 using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Media.Dal.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +24,9 @@ public abstract class DemoAdminDbContext : DbContext
         modelBuilder.AddHypnoTechEcommerceModel();
         modelBuilder.AddHypnoTechMediaModel();
         modelBuilder.AddHypnoTechCmsModel();
+        modelBuilder.Entity<Article>().Property(article => article.Seo)
+            .HasConversion(value => JsonSerializer.Serialize(value, JsonSerializerOptions.Default),
+                json => JsonSerializer.Deserialize<SeoFields>(json, JsonSerializerOptions.Default));
     }
 
 }

@@ -170,6 +170,16 @@ The initial Phase 4 preview used the database name `hypnotech_demo`. The correct
 example uses `hypnotech_demo_lantern`, so an existing named volume receives the revised
 seed without deleting the earlier preview database. The full reset below removes both.
 
+## Preview an article in search
+
+In the admin, open **Articles**, edit a story and expand **Search and sharing**. Leave the section closed to use the ordinary article fields. The Artists editor has no extra section.
+
+1. Try a shorter search title and click **Update preview**. The example counts the site name when it fits. The preview leaves the published page untouched.
+2. Save and open the public story. The browser title changes and the article heading stays the same. Clear the custom title and save to restore the automatic one.
+3. Try the image descriptions and sharing options. For a URL change, enter just the new last part under **Advanced URL and search settings**. Existing URLs and redirects are reserved.
+
+See the [editor configuration and storage notes](../docs/seo-and-discoverability-plan.md#5-give-editors-optional-controls-and-diagnostics) before enabling this on another content type.
+
 ## Preview Google listings locally
 
 The website keeps page offers and the XML feed off by default. After starting the seeded admin, run the website with either or both settings.

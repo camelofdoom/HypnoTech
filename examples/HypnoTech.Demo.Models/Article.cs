@@ -1,9 +1,12 @@
 using System;
+using HypnoTech.Common.Search;
 
 namespace HypnoTech.Demo.Models;
 
-public sealed class Article
+public sealed class Article : ISeoPage
 {
+    public SeoFields Seo { get; set; }
+
     public string Id { get; set; }
 
     public string Title { get; set; }

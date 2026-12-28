@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Net;
 using System.Text.Json;
-using HtmlAgilityPack;
+using HypnoTech.Common.Search;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using static HypnoTech.Common.Search.SearchText;
 
 namespace HypnoTech.Frontend.Metadata;
 
@@ -63,6 +63,11 @@ public sealed class PageMetadataResolver(
             Add(graph, "og:title", title);
             Add(graph, "og:description", description);
             Add(graph, "og:url", canonical);
+            if (type == "article")
+            {
+                Add(graph, "article:published_time", (page.Published ?? generated.Published)?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+                Add(graph, "article:modified_time", (page.Modified ?? generated.Modified)?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture));
+            }
             if (imageUrl != null)
             {
                 graph["og:image"] = imageUrl;
@@ -91,17 +96,9 @@ public sealed class PageMetadataResolver(
 
     private string FormatTitle(string value, bool brand, PageMetadataOptions settings)
     {
-        var site = Clean(settings.SiteName);
-        var title = Clean(value) ?? site ?? "";
-        var suffix = settings.TitleSeparator + site;
-        if (brand && site != null && !title.Equals(site, StringComparison.OrdinalIgnoreCase) &&
-            !title.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) &&
-            new StringInfo(title + suffix).LengthInTextElements <= settings.TitleTarget)
-        {
-            title += suffix;
-        }
-
-        var length = new StringInfo(title).LengthInTextElements;
+        var rules = new TitleRules(settings.SiteName, settings.TitleSeparator, settings.TitleTarget, settings.TitleWarningThreshold);
+        var title = rules.Format(value, brand);
+        var length = TitleRules.Count(title);
         if (length > settings.TitleWarningThreshold)
         {
             logger.LogWarning("Page title length {Length} exceeds the editorial threshold {Threshold}.",
@@ -109,22 +106,6 @@ public sealed class PageMetadataResolver(
         }
         return title;
     }
-
-    private static string PlainText(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-        var document = new HtmlDocument();
-        document.LoadHtml(value);
-        var text = document.DocumentNode.Descendants().OfType<HtmlTextNode>()
-            .Where(node => !node.Ancestors().Any(parent => parent.Name is "script" or "style"))
-            .Select(node => WebUtility.HtmlDecode(node.Text));
-        return Clean(string.Join(' ', string.Join(' ', text).Split((char[])null, StringSplitOptions.RemoveEmptyEntries)));
-    }
-
-    private static string Clean(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static void Add(Dictionary<string, string> tags, string key, string value)
     {

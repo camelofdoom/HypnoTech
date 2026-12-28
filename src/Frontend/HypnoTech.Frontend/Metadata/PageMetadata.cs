@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using HypnoTech.Common.Search;
 
 namespace HypnoTech.Frontend.Metadata;
 
@@ -14,6 +16,8 @@ public sealed class PageMetadata
     public string CanonicalUrl { get; init; }
     public string Robots { get; init; }
     public string OpenGraphType { get; init; }
+    public DateTimeOffset? Published { get; init; }
+    public DateTimeOffset? Modified { get; init; }
     public string Card { get; init; }
     public SocialImage Image { get; init; }
     public IReadOnlyDictionary<string, string> Alternates { get; init; }
@@ -28,6 +32,14 @@ public sealed record SocialImage(string Url, string Alt = null, int? Width = nul
 
 public sealed class PageMetadataOptions
 {
+    public void UseTitleRules(TitleRules rules)
+    {
+        SiteName = rules.SiteName;
+        TitleSeparator = rules.Separator;
+        TitleTarget = rules.Target;
+        TitleWarningThreshold = rules.Warning;
+    }
+
     public string SiteName { get; set; }
     public string TitleSeparator { get; set; } = " - ";
     public int TitleTarget { get; set; } = 50;

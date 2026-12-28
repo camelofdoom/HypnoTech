@@ -1,0 +1,72 @@
+@model HypnoTech.Cms.Forms.SeoEditor
+<details class="card p-3 my-3" data-seo-editor open="@(Model.Error != null)">
+    <summary class="font-weight-bold">Search and sharing (optional)</summary>
+    <p class="text-muted mt-2">Leave the fields blank to use the page content. Clear a custom value to use the automatic one again.</p>
+    <div class="row">
+        <div class="col-md-6">
+            <label for="seo-title">Search title</label>
+            <input class="form-control mb-3" id="seo-title" name="Seo.Title" value="@Model.Fields.Title" />
+            <label for="seo-description">Search description</label>
+            <textarea class="form-control mb-3" rows="3" id="seo-description" name="Seo.Description">@Model.Fields.Description</textarea>
+        </div>
+        <div class="col-md-6">
+            <div class="border rounded p-3 mb-3 text-break" aria-live="polite">
+                <small>Example search result · Search engines may show different text.</small>
+                <div class="h5 text-primary mt-2" data-preview-title>@Model.Preview.Title</div>
+                <p data-preview-description>@Model.Preview.Description</p>
+                <small>Title length including site name when shown · <span data-preview-count>@Model.Preview.Length</span></small>
+                <ul class="mb-1" data-preview-warnings>
+                    @foreach (var warning in Model.Preview.Warnings)
+                    {
+                        <li>@warning</li>
+                    }
+                </ul>
+                <button type="button" class="btn btn-outline-secondary btn-sm mt-2" data-refresh-preview>Update preview</button>
+            </div>
+        </div>
+    </div>
+    @if (Model.Images != null)
+    {
+        <details class="mb-3">
+            <summary>Image descriptions and sharing</summary>
+            <label class="mt-2" for="image-alt">Describe the page image for screen readers</label>
+            <input class="form-control mb-2" id="image-alt" name="Seo.ImageAlt" value="@Model.Fields.ImageAlt" />
+            <label><input type="checkbox" name="Seo.Decorative" value="true" checked="@Model.Fields.Decorative" /> Decorative image (use an empty description)</label>
+            <label class="d-block" for="image-caption">Caption shown below the image</label>
+            <input class="form-control mb-2" id="image-caption" name="Seo.Caption" value="@Model.Fields.Caption" />
+            <label for="social-image">Image for shared links</label>
+            <select class="form-control mb-2" name="Seo.SocialImagePath" id="social-image">
+                <option value="">Use the page image</option>
+                @foreach (var choice in Model.Images)
+                {
+                    <option value="@choice.Key" selected="@(choice.Key == Model.Fields.SocialImagePath)">@choice.Value</option>
+                }
+            </select>
+            <label for="social-alt">Description for the shared image</label>
+            <input class="form-control" id="social-alt" name="Seo.SocialAlt" value="@Model.Fields.SocialAlt" />
+        </details>
+    }
+    @if (Model.AllowSlug || Model.AllowCanonical || Model.AllowIndexing)
+    {
+        <details open="@(Model.Error != null)">
+            <summary>Advanced URL and search settings</summary>
+            @if (Model.AllowSlug)
+            {
+                <label class="mt-2" for="seo-slug">Change the last part of the page URL</label>
+                <input class="form-control" id="seo-slug" name="Seo.RequestedSlug" value="@Model.RequestedSlug" placeholder="@Model.CurrentSlug" />
+                <small class="form-text text-muted mb-2">Leave blank to keep the existing URL. New pages get a URL automatically. Previous URLs redirect after a change.</small>
+            }
+            @if (Model.AllowCanonical)
+            {
+                <label for="seo-canonical">Preferred URL for duplicate content</label>
+                <input class="form-control" id="seo-canonical" name="Seo.CanonicalUrl" value="@Model.Fields.CanonicalUrl" />
+                <small class="form-text text-muted mb-2">Use an approved path starting with / or leave blank for this page.</small>
+            }
+            @if (Model.AllowIndexing)
+            {
+                <label><input type="checkbox" name="Seo.NoIndex" value="true" checked="@Model.Fields.NoIndex" /> Ask search engines to omit this page</label>
+            }
+        </details>
+    }
+    <div class="text-danger" aria-live="polite" data-preview-error>@Model.Error</div>
+</details>

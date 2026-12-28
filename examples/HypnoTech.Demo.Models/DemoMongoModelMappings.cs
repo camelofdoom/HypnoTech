@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HypnoTech.Common.Search;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Bson.Serialization.Serializers;
@@ -10,6 +11,11 @@ public static class DemoMongoModelMappings
 {
     public static void Map()
     {
+        BsonClassMapRegistration.RegisterIfNeeded<SeoFields>(map =>
+        {
+            map.AutoMap();
+            map.UnmapMember(fields => fields.RequestedSlug);
+        });
         BsonClassMapRegistration.RegisterIfNeeded<Article>(map =>
         {
             map.MapMember(model => model.Id).SetElementName("_id")
@@ -23,6 +29,7 @@ public static class DemoMongoModelMappings
             map.MapMember(model => model.Featured).SetElementName("featured")
                 .SetSerializer(new BooleanSerializer(BsonType.Boolean));
             map.MapMember(model => model.Slug).SetElementName("slug");
+            map.MapMember(model => model.Seo).SetElementName("seo").SetIgnoreIfNull(true);
         });
 
         BsonClassMapRegistration.RegisterIfNeeded<Artist>(map =>

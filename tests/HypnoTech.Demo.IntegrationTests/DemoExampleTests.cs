@@ -93,6 +93,24 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: cancellationToken));
             Assert.Equal(2, await database.GetCollection<BsonDocument>("demoEvents")
                 .CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: cancellationToken));
+            var legacyArticle = await database.GetCollection<BsonDocument>("demoArticles")
+                .Find(new BsonDocument("slug", "a-new-season-after-dark")).SingleAsync(cancellationToken);
+            Assert.False(legacyArticle.Contains("seo"));
+            using (var scope = host.Services.CreateScope())
+            {
+                var artists = scope.ServiceProvider.GetRequiredService<ICmsService<Artist>>();
+                var artistForm = await artists.BuildAddFormAsync(cancellationToken);
+                Assert.Null(artistForm.Seo);
+                Assert.Equal("/Cms/Artists/Add", artistForm.PostUrl);
+                Assert.Equal(["Name", "Discipline", "Biography", "ImagePath", "Website", "Featured"],
+                    artistForm.Controls.Select(field => field.Name));
+                var articles = scope.ServiceProvider.GetRequiredService<ICmsService<Article>>();
+                var articleForm = await articles.BuildEditFormAsync(legacyArticle["_id"].ToString(), cancellationToken);
+                Assert.Equal("A new season after dark - Lantern House", articleForm.Seo.Preview.Title);
+                Assert.Equal("/Cms/Articles/Edit", articleForm.PostUrl);
+                Assert.Equal(["Id", "Title", "Summary", "Body", "PublishedAt", "HeroImagePath", "Featured", "Slug"],
+                    articleForm.Controls.Select(field => field.Name));
+            }
             var storedPrint = await database.GetCollection<BsonDocument>("merches")
                 .Find(new BsonDocument("slug", "lantern-house-risograph")).SingleAsync(cancellationToken);
             Assert.Equal("64b700000000000000000001", storedPrint["_id"].AsObjectId.ToString());

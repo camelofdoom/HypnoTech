@@ -126,7 +126,25 @@ public sealed class AdminContentTests : DemoPageTest
                 var row = RowFor(page, originalTitle);
                 await Assertions.Expect(row).ToBeVisibleAsync();
                 await row.Locator("a:has(.fa-pen)").ClickAsync();
+                var editor = page.Locator("[data-seo-editor]");
+                await Assertions.Expect(editor.Locator("#seo-title")).ToBeHiddenAsync();
+                await editor.Locator("summary").First.ClickAsync();
+                await Assertions.Expect(editor.Locator("[data-preview-title]")).ToHaveTextAsync(originalTitle + " - Lantern House");
                 await page.GetByLabel("Title", new() { Exact = true }).FillAsync(editedTitle);
+                await page.GetByLabel("Search title").FillAsync("After hours");
+                await page.GetByLabel("Search description").FillAsync("Doors &amp; music");
+                await editor.GetByText("Update preview").ClickAsync();
+                await Assertions.Expect(editor.Locator("[data-preview-title]")).ToHaveTextAsync("After hours - Lantern House");
+                await Assertions.Expect(editor.Locator("[data-preview-description]")).ToHaveTextAsync("Doors & music");
+                await Assertions.Expect(editor.Locator("[data-preview-count]")).ToHaveTextAsync("27");
+                await editor.GetByText("Image descriptions and sharing").ClickAsync();
+                await editor.Locator("#image-alt").FillAsync("Blue and orange lights");
+                await editor.Locator("#image-caption").FillAsync("On the stage");
+                await using (var original = await page.Context.NewPageAsync())
+                {
+                    await original.GotoAsync($"{Fixture.WebsiteUrl}/articles/playwright-story-{suffix}");
+                    await Assertions.Expect(original).ToHaveTitleAsync(originalTitle + " - Lantern House");
+                }
                 await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes", Exact = true }).ClickAsync();
                 await Assertions.Expect(page).ToHaveURLAsync($"{Fixture.AdminUrl}/Cms/Articles");
                 await Assertions.Expect(page.GetByRole(AriaRole.Alert))
@@ -139,6 +157,29 @@ public sealed class AdminContentTests : DemoPageTest
                 await publicArticle.GetByRole(AriaRole.Link, new() { Name = editedTitle, Exact = true }).ClickAsync();
                 await Assertions.Expect(page.GetByTestId("article-detail")).ToContainTextAsync(editedTitle);
                 Assert.EndsWith($"/articles/playwright-story-{suffix}", page.Url);
+                await Assertions.Expect(page).ToHaveTitleAsync("After hours - Lantern House");
+                await Assertions.Expect(page.Locator("meta[name=Description]")).ToHaveAttributeAsync("content", "Doors & music");
+                await Assertions.Expect(page.Locator("meta[property='og:image:width']")).ToHaveAttributeAsync("content", "1");
+                await Assertions.Expect(page.Locator("img.feature-image")).ToHaveAttributeAsync("alt", "Blue and orange lights");
+                await Assertions.Expect(page.GetByText("On the stage")).ToBeVisibleAsync();
+                await page.ReloadAsync();
+                await Assertions.Expect(page).ToHaveTitleAsync("After hours - Lantern House");
+                await page.GotoAsync($"{Fixture.AdminUrl}/Cms/Articles");
+                await SearchAsync(page, searchTerm);
+                await RowFor(page, editedTitle).Locator("a:has(.fa-pen)").ClickAsync();
+                await editor.Locator("summary").First.ClickAsync();
+                await page.GetByLabel("Search title").ClearAsync();
+                await page.GetByLabel("Search description").ClearAsync();
+                await editor.GetByText("Advanced URL and search settings").ClickAsync();
+                await editor.Locator("#seo-slug").FillAsync("inside-the-listening-room");
+                await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes" }).ClickAsync();
+                await Assertions.Expect(editor.Locator("[data-preview-error]")).ToContainTextAsync("already");
+                await editor.Locator("#seo-slug").FillAsync("after-hours-" + suffix);
+                await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes" }).ClickAsync();
+                await Assertions.Expect(page).ToHaveURLAsync($"{Fixture.AdminUrl}/Cms/Articles");
+                await page.GotoAsync($"{Fixture.WebsiteUrl}/articles/playwright-story-{suffix}");
+                await Assertions.Expect(page).ToHaveURLAsync($"{Fixture.WebsiteUrl}/articles/after-hours-{suffix}");
+                await Assertions.Expect(page).ToHaveTitleAsync(editedTitle + " - Lantern House");
 
                 await page.GotoAsync($"{Fixture.AdminUrl}/Cms/Articles");
                 await SearchAsync(page, searchTerm);

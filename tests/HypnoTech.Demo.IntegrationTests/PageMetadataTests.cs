@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 using HtmlAgilityPack;
+using HypnoTech.Common.Search;
 using HypnoTech.Frontend.Metadata;
 using HypnoTech.Frontend.Startup;
 using HypnoTech.Frontend.TagHelpers;
@@ -44,6 +45,14 @@ public sealed class PageMetadataTests
         view.HttpContext.Request.Path = "/Art/My Print";
         view.HttpContext.Request.QueryString = new QueryString("?utm_source=x&option=AbC&gclid=1&page=9&lang=En%2BFr");
         return view;
+    }
+
+    [Fact]
+    public void Search_text_preserves_inline_words_and_decodes_rich_text_once()
+    {
+        Assert.Equal("Music &amp; light. Doors open", SearchText.PlainText(
+            "<p>Mu<em>sic</em> &amp;amp; light.</p><div>Doors<br>open</div><span hidden>hidden</span><script>ignored</script>"));
+        Assert.Null(SearchText.PlainText("<style>ignored</style>"));
     }
 
     [Theory]

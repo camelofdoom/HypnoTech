@@ -270,6 +270,8 @@ namespace HypnoTech.Cms
 
     public class FormClassMapping<TClass> : FormClassMapping
     {
+        internal SeoMapping<TClass> Seo { get; set; }
+
         internal Action<TClass, TClass> MergeStoredValues { get; private set; }
 
         /// <summary>Restore server-owned fields before saving. The stored record is null on creation.</summary>
