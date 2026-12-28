@@ -19,7 +19,8 @@
     <div class="checkout-details">
         <fieldset data-bind="disable: processing">
             <h2>Items</h2>
-            <p data-bind="visible: items().length === 0">Your basket is empty.</p>
+            @await Html.PartialAsync("_UnavailableItems")
+            <p data-bind="visible: items().length === 0 && !unavailable.items().length && !deliveryUnavailable()">Your basket is empty.</p>
             <div data-bind="foreach: items">
                 <div class="cart-row checkout-row">
                     <div>
@@ -55,6 +56,7 @@
     </div>
     <aside class="order-summary">
         <h2>Delivery calculation</h2>
+        <p role="alert" style="display:none" data-bind="visible: deliveryUnavailable">Delivery is unavailable. Check your basket or choose another country.</p>
         <label for="checkout-country">Delivery country</label>
         <select id="checkout-country" data-bind="disable: processing, options: countries, optionsText: 'name', optionsValue: 'code', value: countryCode"></select>
         <div data-bind="visible: showPostage" style="display:none">
@@ -71,7 +73,7 @@
         </dl>
         @if (paymentsEnabled)
         {
-            <div data-bind="visible: items().length && !stripeActive()">
+            <div data-bind="visible: items().length && !stripeActive() && !unavailable.items().length && !deliveryUnavailable()">
                 @if (Model.PaypalEnabled)
                 {
                     <button type="button" class="button button-primary" data-bind="click: payWithPaypal, disable: processing() || calculating()">Pay with PayPal</button>

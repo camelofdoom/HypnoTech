@@ -1,12 +1,17 @@
 @model MerchItem
 @inject HypnoTech.Ecommerce.Frontend.Services.Interfaces.IPromotionService Promotions
 @{
+    var prices = await Promotions.GetProductPricesAsync(Model, Context.RequestAborted);
+    var selected = ViewData["SelectedOptionId"] as string
+        ?? (prices.FirstOrDefault(p => p.CanBuy) ?? prices.First()).Summary.OptionId;
+    var selection = MerchSelection.Resolve(Model, selected);
+    var canBuy = prices.First(p => p.Summary.OptionId == selected).CanBuy;
     ViewData["Title"] = Model.Name;
     ViewData[PageMetadata.GeneratedKey] = new PageMetadata
     {
         Description = Model.Description,
         CanonicalUrl = Url.Action("Details", "Shop", new { slug = Model.Slug }),
-        Image = new SocialImage(Model.ImagePath, Model.Name),
+        Image = new SocialImage(selection.ImagePath, Model.Name),
         OpenGraphType = "product",
         JsonLd = [new Dictionary<string, string>
         {
@@ -16,11 +21,9 @@
             ["description"] = Model.Description
         }]
     };
-    var selected = ViewData["SelectedOptionId"] as string;
-    var prices = await Promotions.GetProductPricesAsync(Model, Context.RequestAborted);
 }
 <article class="product-detail" data-testid="product-detail">
-    <img src="@Model.ImagePath" alt="" />
+    <img data-product-image src="@selection.ImagePath" alt="@Model.Name" />
     <div>
         <span class="eyebrow">@Model.Category · @Model.SubCategory</span>
         <h1>@Model.Name</h1>
@@ -28,8 +31,15 @@
         <p class="product-price" aria-live="polite">
             @foreach (var price in prices)
             {
-                <span data-option-price="@price.Summary.OptionId" hidden="@(selected == null ? price != prices[0] : price.Summary.OptionId != selected)">
-                    @await Html.PartialAsync("_UnitPrice", price)
+                <span data-option-price="@price.Summary.OptionId" hidden="@(price.Summary.OptionId != selected)">
+                    @if (price.CanBuy)
+                    {
+                        @await Html.PartialAsync("_UnitPrice", price)
+                    }
+                    else
+                    {
+                        <text>Sold out</text>
+                    }
                 </span>
             }
         </p>
@@ -39,11 +49,14 @@
             <select id="product-option">
                 @foreach (var option in Model.Options)
                 {
-                    <option value="@option.Id" selected="@(option.Id == selected)">@option.Name</option>
+                    var variant = MerchSelection.Resolve(Model, option.Id);
+                    var available = prices.First(p => p.Summary.OptionId == option.Id).CanBuy;
+                    <option value="@option.Id" selected="@(option.Id == selected)" disabled="@(!available)"
+                            data-image="@variant.ImagePath">@option.Name@(!available ? " — Sold out" : "")</option>
                 }
             </select>
         }
-        <button class="button button-primary js-add-to-cart" type="button" data-merch-id="@Model.Id" data-option-select="product-option">Add to basket</button>
+        <button class="button button-primary js-add-to-cart" type="button" data-merch-id="@Model.Id" data-option-select="product-option" disabled="@(!canBuy)">Add to basket</button>
         <p class="inline-message" role="status" data-add-message></p>
         <p class="fine-print">This is a fictional product. Sandbox orders do not take money or ship products.</p>
     </div>

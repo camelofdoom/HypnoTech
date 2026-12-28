@@ -366,6 +366,15 @@ namespace HypnoTech.Cms.Services
         {
             var mapping = FormClassMapping.GetMapping<TClass>();
             TClass stored = null;
+            if (mapping.MergeStoredValues != null)
+            {
+                if (editing)
+                {
+                    stored = await _repository.GetByIdAsync(mapping.GetId(model), cancellationToken)
+                        ?? throw new InvalidOperationException("Cannot preserve values for missing content.");
+                }
+                mapping.MergeStoredValues(model, stored);
+            }
             foreach (var generated in mapping.MemberMappings.OfType<GeneratedMemberMapping<TClass>>())
             {
                 if (editing && generated.PreserveOnEdit)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using HypnoTech.Cms;
 using Microsoft.Extensions.Configuration;
@@ -11,14 +12,20 @@ namespace HypnoTech.Ecommerce.Startup
     public static class StartupBuilderExtensions
     {
         public static void AddEcommerceAdmin(this IServiceCollection services, IConfiguration configuration)
+            => services.AddEcommerceAdmin(configuration, null);
+
+        public static void AddEcommerceAdmin(this IServiceCollection services, IConfiguration configuration,
+            Action<MerchFormOptions> configure)
         {
-            RegisterEcommerceModels(configuration);
+            var fields = new MerchFormOptions();
+            configure?.Invoke(fields);
+            RegisterEcommerceModels(configuration, fields);
 
             services.UseEmails();
             services.Configure<ECommerceOptions>(configuration.GetSection("ecommerce"));
         }
 
-        private static void RegisterEcommerceModels(IConfiguration configuration)
+        private static void RegisterEcommerceModels(IConfiguration configuration, MerchFormOptions fields)
         {
             if (configuration.GetValue("ecommerce:enabled", false))
             {
@@ -55,6 +62,7 @@ namespace HypnoTech.Ecommerce.Startup
                     cm.MapTextInputMember(mm => mm.Name).IncludeInTable(0).Searchable().Required();
                     cm.MapTextInputMember(mm => mm.Description).Required();
                     cm.MapMoneyInputMember(mm => mm.Price).Required();
+                    fields.MapProduct(cm);
                     cm.MapImageUploadInputMember(mm => mm.ImagePath).SetImageSize(500, 500).SetTargetDirectory("Merch").WithDisplayText("Image").Required();
 
                     cm.MapNestedSelectListInputMember(m1 => m1.Category, m2 => m2.SubCategory)
@@ -75,8 +83,10 @@ namespace HypnoTech.Ecommerce.Startup
                     {
                         p.MapId(mm => mm.Id);
                         p.MapTextInputMember(mm => mm.Name, true).Required();
-                    }).SetSingularObjectName("Option");
+                        fields.MapVariants(p);
+                    }).OnlyMappedMembers().SetSingularObjectName("Option");
 
+                    MerchFormOptions.PreserveHiddenValues(cm);
                     cm.MapGeneratedMember(mm => mm.Slug, merch => merch.Name.GenerateSlug());
 
                     cm.SetIcon("fa fa-coins");

@@ -357,7 +357,19 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("Availability")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Brand")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Category")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Colour")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Condition")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Description")
@@ -369,7 +381,16 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<string>("FormatId")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Gtin")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ImagePath")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("MerchantListing")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Mpn")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Name")
@@ -379,6 +400,12 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Price")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Size")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Sku")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Slug")
@@ -855,11 +882,44 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                             b1.Property<string>("Id")
                                 .HasColumnType("nvarchar(450)");
 
+                            b1.Property<string>("Availability")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Brand")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Colour")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Condition")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Gtin")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("ImagePath")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("MerchantListing")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Mpn")
+                                .HasColumnType("nvarchar(max)");
+
                             b1.Property<string>("Name")
                                 .HasColumnType("nvarchar(max)");
 
                             b1.Property<int>("PersistenceOrder")
                                 .HasColumnType("int");
+
+                            b1.Property<string>("Price")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Size")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Sku")
+                                .HasColumnType("nvarchar(max)");
 
                             b1.HasKey("MerchItemId", "Id");
 

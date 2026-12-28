@@ -1,6 +1,6 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — v1.3 in development.** Phases 1 and 2 are implemented in the engine and Lantern House. Phases 3–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
+**Status — v1.3 in development.** Phases 1–3 are implemented in the engine and Lantern House. Phases 4–6 remain planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
 
 **Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
 
@@ -17,7 +17,7 @@ Start with a single server-owned description of each public page. A visitor open
 | 5 | Optional CMS SEO editor, diagnostics and image metadata | Phase 1 metadata and Phase 2 slug rules | Let editors review generated values and override exceptions |
 | 6 | Provider-neutral browser events | Phase 1 navigation and existing Ecommerce lifecycle | Replace site-specific observation of basket and payment state |
 
-Phases 2 and 3 can proceed in parallel after the URL contract is agreed. Phase 5 can follow Phase 2 independently of merchant feeds. Browser events can be developed and tested separately within v1.3. Include the minimum admin inputs for availability and identifiers in Phase 3 so a store can use them immediately.
+Phases 2 and 3 can proceed in parallel after the URL contract is agreed. Phase 5 can follow Phase 2 independently of merchant feeds. Browser events can be developed and tested separately within v1.3. Keep the existing merchandise forms unchanged by default. Each host opts into individual product and variant controls at startup.
 
 ### Ownership
 
@@ -108,24 +108,75 @@ The existing generated member and generated CMS controller contracts remain avai
 
 ## 3. Make products and public offers consistent
 
-[MerchItem](../src/Ecommerce/HypnoTech.Ecommerce.Models/MerchItem.cs) hardcodes a merchandise route in `SetFullUrl`. [MerchOption](../src/Ecommerce/HypnoTech.Ecommerce.Models/MerchOption.cs) exposes ID and name. [BasketPricing](../src/Ecommerce/HypnoTech.Ecommerce.Models/Basket/BasketPricing.cs) detects missing items and invalid options but has no explicit sold-out state.
+[MerchSelection](../src/Ecommerce/HypnoTech.Ecommerce.Models/MerchSelection.cs) resolves a product and its exact option for the storefront, basket, checkout and anonymous catalogue. [Lantern House](../examples/HypnoTech.Demo.Website/Views/Shop/Details.cshtml) demonstrates a reviewed print with two colours and an unreviewed audio edition.
 
-- [ ] Add optional fields and corresponding admin controls. Preserve existing document and option IDs. Keep established merchant identifiers stable when a name, route, price or option order changes. Allow a host-supplied mapping for historical feed IDs.
+- [x] Expose optional product and variant controls through the fluent admin API. Preserve hidden values across edits. Preserve existing document and option IDs. Keep established merchant identifiers stable when a name, route, price or option order changes. Allow a host-supplied mapping for historical feed IDs.
 
 | Data | Product | Variant |
 | --- | --- | --- |
 | SKU, GTIN such as EAN or UPC, manufacturer part number | Verified product identifiers | Distinct identifiers for separately sold variants |
-| Brand, condition and merchant inclusion | Explicit product values | Inherit applicable values and allow exclusion |
+| Brand, condition and merchant inclusion | Saved values or explicit host defaults | Inherit applicable values and allow exclusion |
 | Availability | Sellable or sold out | Can restrict a sellable parent. A disabled parent blocks every option |
+| Regular price | Existing product price | Optional positive GBP override, such as `16.25` |
 | Size, colour and image | Existing image and optional shared attributes | Explicit variant attributes and optional replacement image |
 
-- [ ] Distinguish an unreviewed legacy record from verified availability. Preserve existing purchasing behaviour on upgrade. Require an explicit catalogue review or host policy before exporting availability. Merchant exclusion must leave an otherwise sellable item purchasable.
-- [ ] Apply availability consistently to buttons, option selection, basket validation, reward choices, checkout and payment retries. Recheck before starting payment and handle stale baskets visibly. Continue reconciling payments already taken. Quantity tracking, reservations and warehouse management are separate future work.
-- [ ] Replace new uses of `SetFullUrl` with host route generation. Keep the legacy method for compatibility. Validate an option against its parent and select its price, image and basket value on initial load. Reject invalid option URLs.
-- [ ] Provide an explicit anonymous catalogue quote for a product, option, destination and time. Reuse [promotion pricing](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/PromotionService.cs) and [checkout delivery calculations](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/CheckoutService.cs). Exclude the pending shopper's reserved uses, codes, rewards and multi-item savings. Respect real public usage limits, scheduled sales and unconditional one-item delivery discounts.
-- [ ] Return regular and current price, currency, sale dates when known, availability, standard delivery cost and any reason a quote cannot be published. A missing postage profile must never imply free shipping. Batch catalogue reads and refresh cached quotes when sales start, expire or become unavailable.
+- [x] Distinguish an unreviewed legacy record from verified availability. Preserve existing purchasing behaviour on upgrade. Require an explicit catalogue review or host policy before exporting availability. Merchant exclusion must leave an otherwise sellable item purchasable.
+- [x] Apply availability consistently to buttons, option selection, basket validation, reward choices, checkout and payment retries. Recheck before starting payment and handle stale baskets visibly. Continue reconciling payments already taken. Quantity tracking, reservations and warehouse management are separate future work.
+- [x] Replace new uses of `SetFullUrl` with host route generation. Keep the legacy method for compatibility. Validate an option against its parent and select its price, image and basket value on initial load. Reject invalid option URLs.
+- [x] Provide an explicit anonymous catalogue quote for a product, option, destination and time. Reuse [promotion pricing](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/PromotionService.cs) and [checkout delivery calculations](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/CheckoutService.cs). Exclude the pending shopper's reserved uses, codes, rewards and multi-item savings. Respect real public usage limits, scheduled sales and unconditional one-item delivery discounts.
+- [x] Return regular and current price, currency, sale dates when known, availability, standard delivery cost and any reason a quote cannot be published. A missing postage profile must never imply free shipping. Batch catalogue reads and refresh cached quotes when sales start, expire or become unavailable.
 
 **Acceptance** — compare an anonymous product page, single-item checkout and public quote for each fixture. Cover a limited sale with a reserved last use, a code, a quantity discount, a free-delivery threshold, tracked delivery, missing postage and a sold-out option. The same public quote must result with or without a pending checkout cookie.
+
+### Phase 3 adoption
+
+**Existing stores can keep their current forms.** Leave `services.AddEcommerceAdmin(Configuration)` unchanged. The original merchandise inputs stay in their original order. The option editor still asks for the name only. The store can keep its own feed and product markup during the upgrade.
+
+**Admin configuration.** Choose only fields editors can fill in confidently. For example, the [demo admin](../examples/HypnoTech.Demo.Admin/Startup.cs) enables two product controls and three option controls.
+
+```csharp
+services.AddEcommerceAdmin(Configuration, fields => fields
+    .WithAvailability()
+    .WithBarcode()
+    .WithVariantAvailability()
+    .WithVariantColour()
+    .WithVariantPrice());
+```
+
+- For a single product checkbox use `WithSoldOut()` in place of `WithAvailability()`. Checked means sold out and unchecked means in stock. Use the three-way selector when editors need to keep a product unreviewed or inherit a site default. The variant **Sold out** checkbox restricts the parent when checked and inherits when cleared.
+- [MerchFormOptions](../src/Ecommerce/HypnoTech.Ecommerce/Startup/MerchFormOptions.cs) also offers individual SKU, manufacturer part number, brand, condition, size, colour, merchant listing and variant image fields. Each method accepts a label, for example `WithBarcode("EAN")`. The barcode maps to GTIN as text to preserve leading zeroes. Leave unknown identifiers empty.
+- Removing a field from configuration hides it and preserves its saved value. The CMS reads the stored product at save time and matches options by permanent ID. New options start with empty hidden values. The server ignores submitted values for disabled fields. To clear an existing override, enable the relevant field and clear it before hiding it again.
+
+**Storefront configuration.** Configure [CatalogueOptions](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Models/CatalogueOptions.cs) separately in the website. The [demo website](../examples/HypnoTech.Demo.Website/Startup.cs) supplies brand and condition only.
+
+```csharp
+using HypnoTech.Ecommerce.Frontend.Models;
+using HypnoTech.Ecommerce.Frontend.Startup;
+
+// Example for a store that has reviewed its entire catalogue.
+services.AddEcommerce(Configuration, catalogue => catalogue
+    .WithDefaultBrand("Lantern House")
+    .WithDefaultCondition(ProductCondition.New)
+    .WithDefaultAvailability(ProductAvailability.InStock)
+    .WithDefaultMerchantListing(true));
+```
+
+These defaults apply at read time. The last two calls are independent policy decisions. Only enable them if they accurately describe products without saved values. Omit both to keep legacy products purchasable and withhold unreviewed offers from publication. A site may also choose a default of `ProductAvailability.SoldOut`. The storefront, basket, checkout and catalogue quotes honour that decision. Existing sites using `AddEcommerce(Configuration)` have no implicit merchant defaults.
+
+1. Prefer saved variant attributes, then saved product attributes, then the configured defaults. Variant identifiers remain specific to the variant. A sold-out or excluded parent restricts all its options. Merchant exclusion alone leaves purchasing enabled. Custom storefronts reading raw records can call `catalogue.ApplyDefaults(item)` before resolving a selection.
+2. Keep product and option IDs when editing. The default merchant ID is the product ID or `productId:optionId`. Register an existing mapping through `services.Configure<CatalogueOptions>` and set `HistoricalMerchantId` to a function of the stored IDs. Return null for new items. Keep this lookup in memory during a batch. Phase 4 owns target-specific validation and feed comparison.
+3. Generate links with the host router. The demo accepts `/shop/{slug}?option={optionId}` and keeps the product canonical. The requested option must belong to that product. An omitted option defaults to the first available one. A sold-out deep link shows its status. A stale basket reports `UnavailableItems` so shoppers can remove just those units before payment. Payment starts and retries revalidate the basket. Paid callbacks continue to reconcile the saved order.
+4. Inject [ICatalogueQuoteService](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/Interfaces/ICatalogueQuoteService.cs) from `AddEcommerce`. Pass a batch of `BasketItemSummary` values, country code, instant and cancellation token to `QuoteAsync`. Each result prices one unit independently in input order. Check `CanPublish` and `PublicationIssue` before using it. A reviewed sold-out result can communicate unavailability. A missing rate returns null delivery. Standard postage excludes tracking.
+5. [Catalogue pricing](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Services/CataloguePricing.cs) shares the basket calculation with product cards. Cards share a promotion snapshot for one request. Quote batches read fresh products, rates and promotions. This avoids a persistent price cache and reflects reservations on the next batch. Only a shopper’s basket or checkout can reclaim its own reservation.
+
+### Phase 3 compatibility and verification
+
+- The fluent overloads are additive. The existing registrations, controller names, routes, roles, validation of original fields, table columns, search, ordering, IDs and storage keys stay in place. The fluent configuration itself adds no migration. [Form tests](../tests/HypnoTech.Demo.IntegrationTests/MerchFormTests.cs) check the original field order and option payload, independent field selection, labels and defaults. [CMS edit tests](../tests/HypnoTech.Demo.IntegrationTests/DemoExampleTests.cs) cover hidden data, reordered variants and newly added options.
+- Back up merchandise before enabling edits. MongoDB keeps the existing collections, keys, ObjectIds and optional fields. Upgrade all readers before writing new fields. For EF hosts, apply additive migrations for `merches` and `merches_Options` before deploying the applications. The demo includes PostgreSQL and SQL Server migrations with nullable columns. Other hosts generate their own migrations.
+- For rollback, stop catalogue edits and new payments while checking sold-out records and price overrides against the previous application. Keep paid callbacks running. Retain the added SQL columns. Older MongoDB readers may reject unknown fields, so preserve edits and restore compatible merchandise documents before reverting readers. Keep merchant ID mappings and order history intact.
+- [Quote checks](../tests/HypnoTech.Demo.IntegrationTests/CatalogueQuoteChecks.cs) compare rendered prices, anonymous quotes and checkout, including a protected pending checkout cookie. [Stripe tests](../tests/HypnoTech.Demo.IntegrationTests/StripeCheckoutTests.cs) use local stubs for sold-out retries and paid callbacks. [Browser coverage](../tests/HypnoTech.Demo.EndToEndTests/AdminContentTests.cs) follows a CMS price edit through a variant link, the basket and removal of unavailable items.
+- `./tests/run-solution-tests.sh` passed all 267 tests with zero skips after the fluent API revision, including both pinned MongoDB versions, the relational contracts, local payment stubs and Chromium. The Release build had zero warnings or errors. `npm run check:frontend` and `git diff --check` passed. The earlier Phase 3 `npm run build:frontend` and both `dotnet-ef migrations has-pending-model-changes` checks passed. This revision changed no browser bundles or stored columns.
+- Additional Chromium runs of `AdminContentTests` and `MetadataNavigationTests` passed with `DEMO_PROVIDER=PostgreSql` and `DEMO_PROVIDER=SqlServer`. Those classes and `PublicExperienceTests` passed with `PLAYWRIGHT_BROWSER=firefox` on MongoDB. WebKit was outside this local run. No live payment provider, feed submission, site deployment or external package upgrade was involved.
 
 ## 4. Generate merchant markup and feeds from one offer
 

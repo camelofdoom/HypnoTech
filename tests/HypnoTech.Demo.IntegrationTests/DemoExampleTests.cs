@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using HypnoTech.Cms.Services.Interfaces;
 using HypnoTech.Demo.Admin;
 using HypnoTech.Demo.Models;
 using HypnoTech.Demo.Website.Services;
@@ -92,6 +93,11 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: cancellationToken));
             Assert.Equal(2, await database.GetCollection<BsonDocument>("demoEvents")
                 .CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: cancellationToken));
+            var storedPrint = await database.GetCollection<BsonDocument>("merches")
+                .Find(new BsonDocument("slug", "lantern-house-risograph")).SingleAsync(cancellationToken);
+            Assert.Equal("64b700000000000000000001", storedPrint["_id"].AsObjectId.ToString());
+            Assert.Equal("14.00", storedPrint["price"].AsString);
+            Assert.Equal("64b710000000000000000002", storedPrint["options"][1]["_id"].AsObjectId.ToString());
             Assert.NotEmpty(await database.GetCollection<BsonDocument>("merches")
                 .Find(FilterDefinition<BsonDocument>.Empty).ToListAsync(cancellationToken));
             Assert.NotEmpty(await database.GetCollection<BsonDocument>("audiotracks")
@@ -126,10 +132,6 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .Build();
 
             await websiteHost.StartAsync(cancellationToken);
-            using (var scope = websiteHost.Services.CreateScope())
-            {
-                await CheckBasketAndCheckoutAsync(scope.ServiceProvider);
-            }
             var websiteAddress = websiteHost.Services.GetRequiredService<IServer>()
                 .Features.Get<IServerAddressesFeature>()
                 .Addresses.Single();
@@ -137,6 +139,15 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             {
                 BaseAddress = new Uri(websiteAddress.Replace("127.0.0.1", "localhost", StringComparison.Ordinal))
             };
+
+            using (var scope = websiteHost.Services.CreateScope())
+            {
+                await CatalogueQuoteChecks.VerifyAsync(scope.ServiceProvider, database, client, cancellationToken);
+            }
+            using (var scope = websiteHost.Services.CreateScope())
+            {
+                await CheckBasketAndCheckoutAsync(scope.ServiceProvider);
+            }
 
             // A preview origin must never advertise the configured public catalogue.
             foreach (var path in new[] { "/sitemap.xml", "/robots.txt", "/articles/unknown" })
@@ -252,6 +263,31 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
 
             await DiscoveryChecks.VerifyAsync(client.BaseAddress, websiteHost.Services, host.Services, cancellationToken);
             await websiteHost.StopAsync(cancellationToken);
+
+            using (var admin = host.Services.CreateScope())
+            {
+                var cms = admin.ServiceProvider.GetRequiredService<ICmsService<MerchItem>>();
+                var posted = await cms.GetByIdAsync("64b700000000000000000001", cancellationToken);
+                posted.Gtin = "00123";
+                posted.Brand = "forged";
+                posted.MerchantListing = null;
+                posted.Options.Reverse();
+                posted.Options[0].ImagePath = null;
+                posted.Options[0].Sku = "forged";
+                posted.Options[0].Price = "12.75";
+                posted.Options.Add(new() { Name = "New", Sku = "forged" });
+                await cms.EditAsync(posted, [], [], [], cancellationToken);
+
+                var saved = await cms.GetByIdAsync(posted.Id, cancellationToken);
+                Assert.Equal("00123", saved.Gtin);
+                Assert.Equal("Lantern House", saved.Brand);
+                Assert.Equal("Include", saved.MerchantListing);
+                Assert.Equal("LH-INDIGO", saved.Options[0].Sku);
+                Assert.EndsWith("artwork-indigo.svg", saved.Options[0].ImagePath);
+                Assert.Equal("12.75", saved.Options[0].Price);
+                Assert.Equal("LH-AMBER", saved.Options[1].Sku);
+                Assert.Null(saved.Options[2].Sku);
+            }
 
             await database.Client.DropDatabaseAsync(databaseName, cancellationToken);
         }

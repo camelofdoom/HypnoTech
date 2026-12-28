@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HypnoTech.Cms.FormMemberImplementations;
 using HypnoTech.Cms.Forms.Controls;
+using HypnoTech.Cms.Validation;
 using HypnoTech.Common.Security;
 using Xunit;
 
@@ -18,6 +19,19 @@ public sealed class FormClassMappingTests : IDisposable
     public void Dispose()
     {
         FormClassMapping.Maps.Clear();
+    }
+
+    [Fact]
+    public void Static_selection_uses_the_stored_value_on_edit()
+    {
+        var mapping = FormClassMapping.RegisterClassMapping<TestArticle>(_ => { });
+        var member = mapping.MapStaticSelectListInputMember(article => article.Status)
+            .SetListOptions([new("Unreviewed", ""), new("Available", "available")]);
+        var edit = Assert.IsType<StaticSelectListInputFormControl>(
+            member.GetControl(new TestArticle { Status = "available" }));
+        var legacy = Assert.IsType<StaticSelectListInputFormControl>(member.GetControl(new TestArticle()));
+        Assert.Equal("", Assert.Single(legacy.Values, item => item.Selected).Value);
+        Assert.Equal("available", Assert.Single(edit.Values, item => item.Selected).Value);
     }
 
     [Fact]
@@ -178,6 +192,19 @@ public sealed class FormClassMappingTests : IDisposable
         Assert.Equal(nameof(TestPhoto.Caption), gallery.CaptionName);
         Assert.Equal(1200, gallery.MaxWidth);
         Assert.Equal(800, gallery.MaxHeight);
+    }
+
+    [Fact]
+    public void Nested_string_validation_checks_every_item_on_submit()
+    {
+        var mapping = new FormClassMapping<TestArticle>();
+        var list = mapping.MapListInputMember<TestSection, List<TestSection>>(article => article.Sections);
+        list.MapTextInputMember(item => item.Name, true)
+            .WithCustomStringValidator(name => name == "invalid" ? "Check name" : null);
+        Assert.True(list.GetControl(new TestArticle()).Validate([]));
+        var control = list.GetControl(new TestArticle { Sections = [new(), new() { Name = "invalid" }] });
+        Assert.False(control.Validate([]));
+        Assert.Equal("Check name", control.ValidationMessage);
     }
 
     [Fact]

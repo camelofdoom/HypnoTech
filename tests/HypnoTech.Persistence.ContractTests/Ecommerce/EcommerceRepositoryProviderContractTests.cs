@@ -21,7 +21,7 @@ public abstract class EcommerceRepositoryProviderContractTests
     {
         await ForEachContextAsync(async context =>
         {
-            await SeedCatalogueAsync(context);
+            await SeedCatalogueAsync(context, includeVariant: true);
 
             var flattened = await context.MerchRepository.GetMerchFlattenedAsync(
                 TestContext.Current.CancellationToken);
@@ -34,6 +34,17 @@ public abstract class EcommerceRepositoryProviderContractTests
             Assert.Equal(["Synthetic print", "Synthetic audio"], flattened.Select(item => item.Name));
             Assert.Equal("Synthetic print", grouped.Single().SubCategories.First().Items.Single().Name);
             Assert.Equal("Synthetic audio", audio.Name);
+            Assert.Null(audio.Availability);
+            var print = flattened.First();
+            Assert.Equal("InStock", print.Availability);
+            Assert.Equal("Include", print.MerchantListing);
+            Assert.Equal("0012345678905", print.Gtin);
+            var option = Assert.Single(print.Options);
+            Assert.Equal("64b710000000000000000002", option.Id);
+            Assert.Equal("variant", option.Sku);
+            Assert.Equal("SoldOut", option.Availability);
+            Assert.Equal("16.00", option.Price);
+            Assert.Equal("/example.png", option.ImagePath);
         });
     }
 
@@ -640,7 +651,7 @@ public abstract class EcommerceRepositoryProviderContractTests
         }
     }
 
-    private static async Task SeedCatalogueAsync(IEcommerceRepositoryContractContext context)
+    private static async Task SeedCatalogueAsync(IEcommerceRepositoryContractContext context, bool includeVariant = false)
     {
         await context.SeedMerchCategoryTypesAsync(
         [
@@ -675,7 +686,11 @@ public abstract class EcommerceRepositoryProviderContractTests
                 Price = "14.00",
                 PostageProfile = "Used profile",
                 Slug = "synthetic-print",
-                Options = []
+                Gtin = "0012345678905",
+                MerchantListing = "Include",
+                Availability = "InStock",
+                Options = includeVariant ? [new() { Id = "64b710000000000000000002", Sku = "variant",
+                    Price = "16.00", ImagePath = "/example.png", Availability = "SoldOut" }] : []
             }
         ], TestContext.Current.CancellationToken);
     }

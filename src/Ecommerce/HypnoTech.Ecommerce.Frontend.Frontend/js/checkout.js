@@ -35,6 +35,8 @@ function CheckoutViewModel(countries, retry) {
 
     //Cart
     self.items = ko.observableArray([]);
+    self.unavailable = new UnavailableItemsViewModel();
+    self.deliveryUnavailable = ko.observable(false);
     self.promotion = new PromotionCodeViewModel();
     self.subTotal = ko.observable(0);
     self.discount = ko.observable(0);
@@ -107,6 +109,8 @@ function CheckoutViewModel(countries, retry) {
                     promotionCode: promotionCode,
                     items: cart
                 }).done(function (data) {
+                    self.deliveryUnavailable(!data);
+                    self.unavailable.items(data?.unavailableItems || []);
                     if (!data) {
                         updateDelivery(null);
                         return;
@@ -120,11 +124,18 @@ function CheckoutViewModel(countries, retry) {
                     self.discount(data.discount || 0);
                     self.promotion.update(data);
                     updateDelivery(hasCountry ? data : null);
+            }).fail(function (_, status) {
+                if (status !== "abort") {
+                    self.deliveryUnavailable(true);
+                    updateDelivery(null);
+                }
             }).always(function () {
                 self.calculating(false);
             });
         } else {
             self.items([]);
+            self.unavailable.items([]);
+            self.deliveryUnavailable(false);
             self.subTotal(0);
             self.discount(0);
             updateDelivery(null);
@@ -145,7 +156,7 @@ function CheckoutViewModel(countries, retry) {
     }
 
     function pay(url, onSuccess) {
-        if (self.processing() || self.calculating()) {
+        if (self.processing() || self.calculating() || self.unavailable.items().length || self.deliveryUnavailable()) {
             return;
         }
         $("#zip ~ .text-danger").remove();

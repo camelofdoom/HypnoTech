@@ -1,4 +1,5 @@
-using System.Linq;
+using System;
+using System.Text.Json.Serialization;
 
 namespace HypnoTech.Ecommerce.Models.Basket
 {
@@ -34,6 +35,9 @@ namespace HypnoTech.Ecommerce.Models.Basket
 
         public BasketItemSummary Summary { get; set; }
 
+        [JsonIgnore] // Keep the serialized Stripe retry fingerprint stable.
+        public bool CanBuy { get; }
+
         public string DownloadCodeId { get; set; }
 
         public BasketItemDetails()
@@ -44,6 +48,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
         internal BasketItemDetails(BasketItemDetails line, int quantity, Promotion promotion, decimal unitDiscount)
         {
             Product = line.Product;
+            CanBuy = line.CanBuy;
             Summary = line.Summary;
             _name = line._name;
             _option = line._option;
@@ -63,13 +68,12 @@ namespace HypnoTech.Ecommerce.Models.Basket
             Summary = summary;
             _name = item.Name;
             Quantity = 1;
-            OriginalUnitPrice = decimal.Parse(item.Price);
+            var selection = MerchSelection.Resolve(item, summary.OptionId)
+                ?? throw new ArgumentException("Invalid product option.", nameof(summary));
+            CanBuy = selection.CanBuy;
+            OriginalUnitPrice = selection.Price ?? 0m;
             DownloadCodeId = item.DownloadCodeId;
-
-            if (item.Options != null && item.Options.Any() && !string.IsNullOrEmpty(summary.OptionId))
-            {
-                _option = item.Options.First(p => p.Id == summary.OptionId).Name;
-            }
+            _option = selection.Option?.Name;
         }
     }
 }

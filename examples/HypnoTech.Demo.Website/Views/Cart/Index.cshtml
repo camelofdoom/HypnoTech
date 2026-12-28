@@ -10,7 +10,8 @@
 <section id="cart-page" class="section cart-layout" data-testid="cart-page">
     <div>
         <h2>Items</h2>
-        <p data-bind="visible: items().length === 0">Your basket is empty.</p>
+        @await Html.PartialAsync("_UnavailableItems")
+        <p data-bind="visible: items().length === 0 && !unavailable.items().length">Your basket is empty.</p>
         <div data-bind="foreach: items" data-testid="cart-items">
             <div class="cart-row">
                 <div>
@@ -35,7 +36,7 @@
             <div class="sale-saving" data-bind="visible: discount"><dt>You save</dt><dd data-bind="text: formattedDiscount"></dd></div>
             <div class="total"><dt>Subtotal</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div>
         </dl>
-        <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="css: { disabled: items().length === 0 }">Review demo checkout</a>
+        <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="visible: !unavailable.items().length, css: { disabled: items().length === 0 }">Review demo checkout</a>
         <div class="checkout-safety is-visible" data-testid="demo-checkout-safety"><strong>Demo orders only.</strong><p>No real payments or deliveries.</p></div>
     </aside>
 </section>

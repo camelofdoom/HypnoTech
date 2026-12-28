@@ -7,6 +7,7 @@ using HypnoTech.Demo.Website.Persistence;
 using HypnoTech.Demo.Website.Services;
 using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Ecommerce.Dal.MongoDb;
+using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Startup;
 using HypnoTech.EntityFrameworkCore.PostgreSql;
@@ -52,7 +53,9 @@ public sealed class Startup
             };
         });
         services.AddMediaFrontend<DemoAudioTrackEnrichmentService>(Configuration);
-        services.AddEcommerce(Configuration);
+        services.AddEcommerce(Configuration, catalogue => catalogue
+            .WithDefaultBrand("Lantern House")
+            .WithDefaultCondition(ProductCondition.New));
         services.AddDemoDiscovery(Configuration);
         services.AddScoped<CheckoutConfiguration, DemoPaymentSafety>();
 

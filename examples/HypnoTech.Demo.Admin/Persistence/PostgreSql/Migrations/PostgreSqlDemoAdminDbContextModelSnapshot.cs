@@ -357,7 +357,19 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("text");
 
+                    b.Property<string>("Availability")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Brand")
+                        .HasColumnType("text");
+
                     b.Property<string>("Category")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Colour")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Condition")
                         .HasColumnType("text");
 
                     b.Property<string>("Description")
@@ -369,7 +381,16 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.Property<string>("FormatId")
                         .HasColumnType("text");
 
+                    b.Property<string>("Gtin")
+                        .HasColumnType("text");
+
                     b.Property<string>("ImagePath")
+                        .HasColumnType("text");
+
+                    b.Property<string>("MerchantListing")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Mpn")
                         .HasColumnType("text");
 
                     b.Property<string>("Name")
@@ -379,6 +400,12 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Price")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Size")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Sku")
                         .HasColumnType("text");
 
                     b.Property<string>("Slug")
@@ -855,11 +882,44 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                             b1.Property<string>("Id")
                                 .HasColumnType("text");
 
+                            b1.Property<string>("Availability")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Brand")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Colour")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Condition")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Gtin")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("ImagePath")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("MerchantListing")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Mpn")
+                                .HasColumnType("text");
+
                             b1.Property<string>("Name")
                                 .HasColumnType("text");
 
                             b1.Property<int>("PersistenceOrder")
                                 .HasColumnType("integer");
+
+                            b1.Property<string>("Price")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Size")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("Sku")
+                                .HasColumnType("text");
 
                             b1.HasKey("MerchItemId", "Id");
 

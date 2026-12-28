@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Microsoft.Extensions.Options;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Emails;
 using HypnoTech.Common.Models.Settings;
@@ -28,6 +29,20 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         private readonly CheckoutConfiguration _checkoutConfiguration;
         private readonly IPromotionService _promotions;
         private readonly PendingStripeCheckout _pending;
+
+        private readonly CatalogueOptions _catalogue = new();
+
+        public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
+            IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
+            IOrderRepository orderRepository, IEmailService emailService,
+            IDownloadCodeRepository downloadCodeRepository, IConfigAdminRepository config,
+            IStripeService stripeService, CheckoutConfiguration checkoutConfiguration, IPromotionService promotions,
+            PendingStripeCheckout pending, IOptions<CatalogueOptions> catalogue)
+            : this(merchRepository, countryRepository, postageProfileRepository, payPalService, orderRepository,
+                emailService, downloadCodeRepository, config, stripeService, checkoutConfiguration, promotions, pending)
+        {
+            _catalogue = catalogue.Value;
+        }
 
         public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
             IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
@@ -115,7 +130,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return null;
             }
             var merchItems = await _merchRepository.GetMerchFlattenedAsync(cancellationToken);
-            var pricing = new BasketPricing(summary, merchItems);
+            var pricing = new BasketPricing(summary, merchItems.Select(_catalogue.ApplyDefaults));
             if (validateBasket && pricing.HasUnavailableItems)
             {
                 return null;
@@ -125,15 +140,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             foreach (var item in pricing.Merchandise)
             {
                 var profile = await _postageProfileRepository.GetProfileAsync(item.PostageProfile, cancellationToken);
-                if (profile == null)
+                if (!details.TryAddPostage(item, profile, region))
                 {
                     return null;
                 }
-                details.AddPostage(item, profile, region);
             }
 
             pricing.Delivery = (region, details.Postage);
             var basket = _promotions == null ? pricing.Calculate() : await _promotions.CalculateAsync(pricing, cancellationToken);
+            details.UnavailableItems = basket.UnavailableItems;
             details.Items = basket.Items.OrderBy(item => item.DisplayName).ToList();
             details.PromotionCodeMessage = basket.PromotionCodeMessage;
             details.DeliveryMessage = basket.DeliveryMessage;

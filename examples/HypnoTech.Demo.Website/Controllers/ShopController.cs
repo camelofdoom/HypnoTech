@@ -30,7 +30,8 @@ public sealed class ShopController : SpaController
         }
         if (Request.Query.TryGetValue("option", out var option))
         {
-            if (option.Count != 1 || item.Options?.Any(value => value.Id == option[0]) != true)
+            if (option.Count != 1 || string.IsNullOrWhiteSpace(option[0]) ||
+                item.Options?.Any(value => value.Id == option[0]) != true)
             {
                 return NotFound();
             }

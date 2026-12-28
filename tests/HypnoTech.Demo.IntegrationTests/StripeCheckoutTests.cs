@@ -499,6 +499,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await CheckUsesAsync(pair ? 1 : 2, 0);
             }
             UsePendingSession(response);
+            // A disabled variant must block retries, without blocking the signed payment callback.
+            var merch = db.GetCollection<BsonDocument>("merches");
+            var print = new BsonDocument("slug", "lantern-house-risograph");
+            await merch.UpdateOneAsync(print, Builders<BsonDocument>.Update.Set("options.1.availability", "SoldOut"),
+                cancellationToken: token);
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
             profile.UnitedKingdom.TrackingSurcharge = 9m;
             await profiles.UpdateProfileAsync(profile, token);
             const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
@@ -520,6 +526,8 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired"));
             var paid = await orders.GetOrderAsync(SessionId, token);
             Assert.Equal("COMPLETE", paid.Status);
+            await merch.UpdateOneAsync(print, Builders<BsonDocument>.Update.Unset("options.1.availability"),
+                cancellationToken: token);
             Assert.Equal("pi_example", paid.SaleId);
             Assert.Equal("buyer@example.test", paid.EmailAddress);
             Assert.Equal(1, (await codes.GetDownloadCodeCollectionAsync(collection.Id, token)).AssignedCodes);

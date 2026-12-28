@@ -111,11 +111,16 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 .SingleOrDefaultAsync(profile => profile.Name == name, cancellationToken);
         }
 
+        public async Task<List<PostageProfile>> GetRatesAsync(CancellationToken cancellationToken = default)
+        {
+            await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+            return await context.Set<PostageProfile>().AsNoTracking().ToListAsync(cancellationToken);
+        }
+
         public async Task<List<PostageProfile>> GetProfilesAsync(
             CancellationToken cancellationToken = default)
         {
-            await using var context = await _factory.CreateDbContextAsync(cancellationToken);
-            var profiles = await context.Set<PostageProfile>().AsNoTracking().ToListAsync(cancellationToken);
+            var profiles = await GetRatesAsync(cancellationToken);
             var merch = await _merch.GetMerchFlattenedAsync(cancellationToken);
             foreach (var profile in profiles)
             {

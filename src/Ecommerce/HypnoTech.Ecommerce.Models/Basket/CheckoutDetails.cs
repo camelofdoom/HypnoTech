@@ -29,8 +29,15 @@ namespace HypnoTech.Ecommerce.Models.Basket
             AddPostage(item, postage, region);
         }
 
-        public void AddPostage(MerchItem item, PostageProfile postage, string region)
+        public void AddPostage(MerchItem item, PostageProfile postage, string region) =>
+            TryAddPostage(item, postage, region);
+
+        public bool TryAddPostage(MerchItem item, PostageProfile postage, string region)
         {
+            if (postage == null)
+            {
+                return false;
+            }
             var rates = region switch
             {
                 "UK" => postage.UnitedKingdom,
@@ -41,22 +48,25 @@ namespace HypnoTech.Ecommerce.Models.Basket
                 _ => null
             };
 
+            if (rates == null)
+            {
+                return false;
+            }
+
             // Tracking is per order and requires a rate for every item in the basket.
             if (_discountedTypes.Count == 0)
             {
-                TrackingSurcharge = rates?.TrackingSurcharge;
+                TrackingSurcharge = rates.TrackingSurcharge;
             }
             else
             {
-                TrackingSurcharge = TrackingSurcharge is decimal current && rates?.TrackingSurcharge is decimal next
+                TrackingSurcharge = TrackingSurcharge is decimal current && rates.TrackingSurcharge is decimal next
                     ? Math.Max(current, next) : null;
             }
 
             var firstInCategory = _discountedTypes.Add(item.SubCategory);
-            if (rates != null)
-            {
-                Postage += firstInCategory ? rates.Alone : rates.WithOthers;
-            }
+            Postage += firstInCategory ? rates.Alone : rates.WithOthers;
+            return true;
         }
     }
 }

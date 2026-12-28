@@ -157,10 +157,26 @@ function BasketRewardViewModel(reward) {
     };
 }
 
+function UnavailableItemsViewModel() {
+    var self = this;
+    self.items = ko.observableArray([]);
+    self.remove = function () {
+        var remaining = readCartFromCookie().filter(function (unit) {
+            return unit && !self.items().some(function (item) {
+                return item && unit.merchId === item.merchId && (unit.optionId || "") === (item.optionId || "");
+            });
+        });
+        writeCartToCookie(remaining);
+        events.trigger("cart:updated");
+        if (!remaining.length) events.trigger("cart:emptied");
+    };
+}
+
 function CartViewModel() {
     var self = this;
 
     self.items = ko.observableArray([]);
+    self.unavailable = new UnavailableItemsViewModel();
     self.rewardChoices = ko.observableArray([]);
     self.promotion = new PromotionCodeViewModel();
     self.subTotal = ko.observable(0);
@@ -184,6 +200,7 @@ function CartViewModel() {
                 items: cart,
                 promotionCode: self.promotion.read()
             }).done(function (data) {
+                self.unavailable.items(data.unavailableItems || []);
                 self.items([]);
                 for (var i = 0; i < data.items.length; i++) {
                     self.items.push(new CartItemViewModel(data.items[i]));
@@ -197,6 +214,7 @@ function CartViewModel() {
             });
         } else {
             self.items([]);
+            self.unavailable.items([]);
             self.rewardChoices([]);
         }
     }

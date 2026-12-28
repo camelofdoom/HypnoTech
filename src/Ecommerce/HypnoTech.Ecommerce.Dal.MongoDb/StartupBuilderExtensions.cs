@@ -165,6 +165,15 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
                 cm.MapMember(c => c.Options).SetElementName("options");
                 cm.MapMember(c => c.DownloadCodeId).SetElementName("downloadCodeId");
                 cm.MapMember(c => c.Slug).SetElementName("slug");
+                cm.MapMember(c => c.Sku).SetElementName("sku").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Gtin).SetElementName("gtin").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Mpn).SetElementName("mpn").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Brand).SetElementName("brand").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Condition).SetElementName("condition").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Size).SetElementName("size").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Colour).SetElementName("colour").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Availability).SetElementName("availability").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.MerchantListing).SetElementName("merchantListing").SetIgnoreIfNull(true);
             });
 
             BsonClassMapRegistration.RegisterIfNeeded<MerchCategoryType>(cm =>
@@ -185,6 +194,17 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
             {
                 cm.MapMember(c => c.Id).SetElementName("_id").SetSerializer(new StringSerializer(BsonType.ObjectId));
                 cm.MapMember(c => c.Name).SetElementName("name");
+                cm.MapMember(c => c.Sku).SetElementName("sku").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Gtin).SetElementName("gtin").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Mpn).SetElementName("mpn").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Brand).SetElementName("brand").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Condition).SetElementName("condition").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Size).SetElementName("size").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Colour).SetElementName("colour").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Availability).SetElementName("availability").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.MerchantListing).SetElementName("merchantListing").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.ImagePath).SetElementName("imagePath").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.Price).SetElementName("price").SetIgnoreIfNull(true);
             });
 
             ModelRegistry.Register(typeof(MerchItem), "merches", "Merch");

@@ -37,7 +37,12 @@ public sealed class Startup
     {
         DemoCmsMappings.Register();
         DemoModelMappings.Map();
-        services.AddEcommerceAdmin(Configuration);
+        services.AddEcommerceAdmin(Configuration, fields => fields
+            .WithAvailability()
+            .WithBarcode()
+            .WithVariantAvailability()
+            .WithVariantColour()
+            .WithVariantPrice());
         services.AddMediaAdmin(Configuration);
         services.AddCms(Configuration, _ => { });
         services.AddCmsRoutes(new CmsSlugPolicy<Article>(

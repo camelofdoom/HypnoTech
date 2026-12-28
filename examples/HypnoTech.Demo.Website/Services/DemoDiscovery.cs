@@ -8,6 +8,7 @@ using HypnoTech.Demo.Website.Dal;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Ecommerce.Frontend;
 using HypnoTech.Frontend.Discovery;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,8 +31,12 @@ internal static class DemoDiscovery
                 (await scope.GetRequiredService<IMerchRepository>().GetMerchItemAsync(row.Path["/shop/".Length..], token))?.Id == row.Id));
         });
         services.AddScoped<ISitemapProvider, DemoPages>();
-        services.AddScoped<ISitemapProvider>(scope => new ProductSitemapProvider(
-            scope.GetRequiredService<IMerchRepository>(), item => new("/shop/" + item.Slug, [item.ImagePath])));
+        services.AddScoped<ISitemapProvider>(scope =>
+        {
+            var links = scope.GetRequiredService<LinkGenerator>();
+            return new ProductSitemapProvider(scope.GetRequiredService<IMerchRepository>(), item =>
+                new(links.GetPathByAction("Details", "Shop", new { slug = item.Slug }), [item.ImagePath]));
+        });
     }
 }
 

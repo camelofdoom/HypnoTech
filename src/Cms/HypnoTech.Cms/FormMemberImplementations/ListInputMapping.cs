@@ -14,6 +14,14 @@ namespace HypnoTech.Cms.FormMemberImplementations
     {
         public ICollection<ListMemberMapping> MemberMappings = new List<ListMemberMapping>();
 
+        internal bool ProjectMappedMembers { get; private set; }
+
+        public ListInputMapping<TClass> OnlyMappedMembers()
+        {
+            ProjectMappedMembers = true;
+            return this;
+        }
+
         public string SingularObjectName = "Item";
 
         public string OrderProperty { get; protected set; }

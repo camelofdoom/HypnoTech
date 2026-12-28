@@ -7,6 +7,15 @@ namespace HypnoTech.Cms.FormMemberImplementations
 {
     public class StaticSelectListInputMapping : FormMemberMapping
     {
+        public bool IsCheckbox { get; private set; }
+
+        public StaticSelectListInputMapping AsCheckbox(string checkedValue, string uncheckedValue)
+        {
+            IsCheckbox = true;
+            Values = [new("", uncheckedValue), new("", checkedValue)];
+            return this;
+        }
+
         public List<SelectListItem> Values { get; private set; }
 
         public StaticSelectListInputMapping(MemberInfo memberInfo, string accessPath, FormClassMapping classMapping) : base(memberInfo, accessPath, classMapping)
@@ -26,6 +35,7 @@ namespace HypnoTech.Cms.FormMemberImplementations
 
         public StaticSelectListInputMapping SetListOptions(List<SelectListItem> values)
         {
+            IsCheckbox = false;
             Values = values;
             return this;
         }

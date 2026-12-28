@@ -18,6 +18,67 @@ public sealed class AdminContentTests : DemoPageTest
     }
 
     [Fact]
+    public Task Variant_edits_reprice_the_linked_product_and_stale_baskets_can_recover() =>
+        RunJourneyAsync(nameof(Variant_edits_reprice_the_linked_product_and_stale_baskets_can_recover), async page =>
+        {
+            await LoginAsync(page);
+            var list = $"{Fixture.AdminUrl}/Cms/Merch";
+            await page.GotoAsync(list);
+            await RowFor(page, "Listening room field notes").Locator("a:has(.fa-pen)").ClickAsync();
+            await Assertions.Expect(page.Locator("select[name=Availability]")).ToHaveValueAsync("");
+
+            async Task EditAsync(string price, string availability)
+            {
+                await page.GotoAsync(list);
+                await RowFor(page, "Lantern House risograph").Locator("a:has(.fa-pen)").ClickAsync();
+                await Assertions.Expect(page.Locator("select[name=Availability]")).ToHaveValueAsync("InStock");
+                await RowFor(page, "Indigo").GetByRole(AriaRole.Button, new() { Name = "Edit" }).ClickAsync();
+                var dialog = page.GetByRole(AriaRole.Dialog);
+                await Assertions.Expect(page.GetByLabel("Barcode")).ToBeVisibleAsync();
+                await Assertions.Expect(page.Locator("input[name=Brand], input[name$='.Sku'], input[name$='.ImagePath']")).ToHaveCountAsync(0);
+                await Assertions.Expect(dialog.GetByLabel("SKU")).ToHaveCountAsync(0);
+                await Assertions.Expect(dialog.GetByLabel("Colour")).ToHaveValueAsync("Indigo");
+                await dialog.GetByLabel("Price override (GBP)").FillAsync(price);
+                await dialog.GetByLabel("Sold out").SetCheckedAsync(availability == "SoldOut");
+                await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+                await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes", Exact = true }).ClickAsync();
+                await Assertions.Expect(page).ToHaveURLAsync(list);
+            }
+
+            var shop = await page.Context.NewPageAsync();
+            const string id = "64b710000000000000000002";
+            var url = $"{Fixture.WebsiteUrl}/shop/lantern-house-risograph?option={id}";
+            try
+            {
+                await EditAsync("16.25", "");
+                await shop.GotoAsync(url);
+                await Assertions.Expect(shop.GetByLabel("Choose an option")).ToHaveValueAsync(id);
+                await Assertions.Expect(shop.Locator("[data-product-image]")).ToHaveAttributeAsync("src", "/Images/Demo/artwork-indigo.svg");
+                await Assertions.Expect(shop.Locator("[data-option-price]:visible")).ToContainTextAsync("£16.25");
+                var add = shop.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true });
+                await add.ClickAsync();
+                await Assertions.Expect(shop.GetByTestId("persistent-basket")).ToContainTextAsync("£16.25");
+                await EditAsync("16.25", "SoldOut");
+                await shop.GotoAsync(url);
+                await Assertions.Expect(add).ToBeDisabledAsync();
+                await Assertions.Expect(shop.Locator("[data-option-price]:visible")).ToHaveTextAsync("Sold out");
+                await shop.GetByLabel("Choose an option").SelectOptionAsync(new SelectOptionValue { Label = "Amber" });
+                await Assertions.Expect(add).ToBeEnabledAsync();
+                await add.ClickAsync();
+                await shop.GotoAsync($"{Fixture.WebsiteUrl}/Checkout");
+                var checkout = shop.GetByTestId("checkout-page");
+                await checkout.GetByText("Remove unavailable items").ClickAsync();
+                await Assertions.Expect(checkout.GetByText("Remove unavailable items")).ToBeHiddenAsync();
+                await Assertions.Expect(checkout).ToContainTextAsync("Lantern House risograph (Amber)");
+            }
+            finally
+            {
+                await EditAsync("", "");
+                await shop.CloseAsync();
+            }
+        });
+
+    [Fact]
     public Task Dynamic_CMS_item_can_be_validated_created_uploaded_edited_searched_duplicated_and_removed() =>
         RunJourneyAsync(
             nameof(Dynamic_CMS_item_can_be_validated_created_uploaded_edited_searched_duplicated_and_removed),
