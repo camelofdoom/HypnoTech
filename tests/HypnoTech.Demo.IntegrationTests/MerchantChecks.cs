@@ -108,10 +108,17 @@ internal static class MerchantChecks
 
         static MerchItem Product(string slug) => new()
         {
-            Id = ObjectId.GenerateNewId().ToString(), Slug = slug, Category = "Shop", SubCategory = "Prints",
-            ImagePath = "/Images/Demo/artwork-amber.svg", Name = "Lantern — " + slug,
-            Description = "Été & light </script><script>unwanted()</script>", Price = "12.50",
-            Availability = "InStock", MerchantListing = "Include", PostageProfile = "Small parcel"
+            Id = ObjectId.GenerateNewId().ToString(),
+            Slug = slug,
+            Category = "Shop",
+            SubCategory = "Prints",
+            ImagePath = "/Images/Demo/artwork-amber.svg",
+            Name = "Lantern — " + slug,
+            Description = "Été & light </script><script>unwanted()</script>",
+            Price = "12.50",
+            Availability = "InStock",
+            MerchantListing = "Include",
+            PostageProfile = "Small parcel"
         };
         var first = Product("first-edition");
         first.Gtin = "4006381333931";

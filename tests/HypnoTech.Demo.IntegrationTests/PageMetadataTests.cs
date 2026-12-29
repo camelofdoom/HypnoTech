@@ -100,7 +100,9 @@ public sealed class PageMetadataTests
         Assert.Equal("https://public.test/Show", generated.CanonicalUrl);
         view.ViewData[PageMetadata.GeneratedKey] = new PageMetadata
         {
-            CanonicalUrl = "/Generated", Title = "Generated", Robots = "noarchive"
+            CanonicalUrl = "/Generated",
+            Title = "Generated",
+            Robots = "noarchive"
         };
         view.ViewData[nameof(PageMetadata)] = new PageMetadata { CanonicalUrl = "https://unapproved.test/" };
         var fallback = resolver.Resolve(view);
@@ -109,8 +111,13 @@ public sealed class PageMetadataTests
         Assert.Equal("noarchive", fallback.Robots);
         view.ViewData[nameof(PageMetadata)] = new PageMetadata
         {
-            Title = "Override", IncludeSiteName = false, Description = "", Robots = "",
-            CanonicalUrl = "", OpenGraphType = "", Card = ""
+            Title = "Override",
+            IncludeSiteName = false,
+            Description = "",
+            Robots = "",
+            CanonicalUrl = "",
+            OpenGraphType = "",
+            Card = ""
         };
         var head = resolver.Resolve(view);
         Assert.Equal("Override", head.Title);

@@ -152,7 +152,8 @@ public sealed class MetadataNavigationTests(DemoEndToEndFixture fixture) : DemoP
             await page.GotoAsync(Fixture.WebsiteUrl + "/Shop");
             await page.RouteAsync("**/old-product", route => route.FulfillAsync(new()
             {
-                Status = 302, Headers = new Dictionary<string, string> { ["Location"] = Product }
+                Status = 302,
+                Headers = new Dictionary<string, string> { ["Location"] = Product }
             }));
             await NavigateAsync(page, "/old-product");
             await Assertions.Expect(page.GetByTestId("product-detail")).ToBeVisibleAsync();

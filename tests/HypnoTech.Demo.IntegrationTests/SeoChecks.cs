@@ -61,8 +61,13 @@ internal static class SeoChecks
 
         article.Seo = new()
         {
-            Title = "Evening", Description = "House &amp; sky", Decorative = true, ImageAlt = "Discard",
-            SocialImagePath = DemoSeo.PreviewImages[0].Path, SocialAlt = "Lights on stage", Caption = "Opening night"
+            Title = "Evening",
+            Description = "House &amp; sky",
+            Decorative = true,
+            ImageAlt = "Discard",
+            SocialImagePath = DemoSeo.PreviewImages[0].Path,
+            SocialAlt = "Lights on stage",
+            Caption = "Opening night"
         };
         var preview = (await cms.ValidateAsync(article, true, [], token)).Form.Seo.Preview;
         await cms.EditAsync(article, [], [], [], token);
@@ -99,8 +104,12 @@ internal static class SeoChecks
 
         var draft = new Article
         {
-            Title = "New story", Body = "First draft", Summary = "New story summary", PublishedAt = publication,
-            HeroImagePath = "/Images/DemoArticles/new-story.png", Seo = new() { CreatedUtc = DateTime.UnixEpoch }
+            Title = "New story",
+            Body = "First draft",
+            Summary = "New story summary",
+            PublishedAt = publication,
+            HeroImagePath = "/Images/DemoArticles/new-story.png",
+            Seo = new() { CreatedUtc = DateTime.UnixEpoch }
         };
         await cms.AddAsync(draft, [], [], token);
         var saved = await cms.GetByIdAsync(draft.Id, token);

@@ -70,7 +70,8 @@ public sealed class CatalogueQuoteService(IMerchRepository merch, ICountryReposi
                 _ => null
             };
             results.Add(new(selection, id, selection.Price.HasValue ? item.UnitPrice : null, cost,
-                sale?.StartsAt, sale?.EndsAt, issue) { PriceLine = item });
+                sale?.StartsAt, sale?.EndsAt, issue)
+            { PriceLine = item });
         }
         return results;
     }

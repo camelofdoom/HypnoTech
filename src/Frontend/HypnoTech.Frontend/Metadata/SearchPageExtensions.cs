@@ -19,8 +19,13 @@ public static class SearchPageExtensions
         var fields = page.Seo ?? new();
         data[PageMetadata.GeneratedKey] = new PageMetadata
         {
-            Title = title, Description = description, CanonicalUrl = path, Image = image,
-            OpenGraphType = type, Published = published, Modified = fields.LatestChange(relatedChanges)
+            Title = title,
+            Description = description,
+            CanonicalUrl = path,
+            Image = image,
+            OpenGraphType = type,
+            Published = published,
+            Modified = fields.LatestChange(relatedChanges)
         };
         data[nameof(PageMetadata)] = new PageMetadata
         {

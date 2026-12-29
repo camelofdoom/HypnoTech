@@ -36,13 +36,20 @@ internal static class CatalogueQuoteChecks
         var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         var sale = new Promotion
         {
-            Name = "Last print sale", Enabled = true, DiscountAmount = 25m,
+            Name = "Last print sale",
+            Enabled = true,
+            DiscountAmount = 25m,
             QualifyingProducts = [new() { MerchId = print, OptionId = indigo }],
-            StartsAt = now.AddHours(-1), EndsAt = now.AddHours(1), MaximumTotalUses = 1
+            StartsAt = now.AddHours(-1),
+            EndsAt = now.AddHours(1),
+            MaximumTotalUses = 1
         };
         var delivery = new Promotion
         {
-            Name = "Standard delivery", Enabled = true, Type = PromotionType.FreeDelivery, MinimumSpend = 11
+            Name = "Standard delivery",
+            Enabled = true,
+            Type = PromotionType.FreeDelivery,
+            MinimumSpend = 11
         };
         var offers = new Promotion[]
         {
@@ -120,8 +127,14 @@ internal static class CatalogueQuoteChecks
         var orders = services.GetRequiredService<IPromotionOrderRepository>();
         const string session = "cs_test_reserved";
         Assert.True(await orders.TryReservePromotionsAsync(session, [sale.Id], token));
-        await orders.SaveOrderAsync(new Order { PaymentId = session, Status = "CREATED", Items = [],
-            PromotionReservationId = session, Address = new() { CountryCode = "GB" } }, token);
+        await orders.SaveOrderAsync(new Order
+        {
+            PaymentId = session,
+            Status = "CREATED",
+            Items = [],
+            PromotionReservationId = session,
+            Address = new() { CountryCode = "GB" }
+        }, token);
         var anonymous = await QuoteAsync(now);
         Assert.Equal(14m, anonymous.CurrentPrice);
         Assert.Equal("£14.00", await ProductPriceAsync());
@@ -130,7 +143,9 @@ internal static class CatalogueQuoteChecks
             .CreateProtector("HypnoTech.Ecommerce.StripeCheckout.v1");
         var cookie = protector.Protect(JsonSerializer.Serialize(new
         {
-            SessionId = session, Fingerprint = "demo", PromotionIds = new[] { sale.Id }
+            SessionId = session,
+            Fingerprint = "demo",
+            PromotionIds = new[] { sale.Id }
         }));
         Assert.Equal("£14.00", await ProductPriceAsync("stripe_checkout=" + cookie));
         canonical.DefaultRequestHeaders.Add("Cookie", "stripe_checkout=" + cookie);

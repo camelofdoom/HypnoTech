@@ -87,11 +87,14 @@ internal static class MerchantMarkup
             ["@type"] = "OfferShippingDetails",
             ["shippingDestination"] = new JsonObject
             {
-                ["@type"] = "DefinedRegion", ["addressCountry"] = rate.Market.Country
+                ["@type"] = "DefinedRegion",
+                ["addressCountry"] = rate.Market.Country
             },
             ["shippingRate"] = new JsonObject
             {
-                ["@type"] = "MonetaryAmount", ["value"] = rate.Cost, ["currency"] = currency
+                ["@type"] = "MonetaryAmount",
+                ["value"] = rate.Cost,
+                ["currency"] = currency
             }
         };
         if (rate.Market.Days is { } days)
@@ -106,6 +109,9 @@ internal static class MerchantMarkup
 
     private static JsonObject Range(int min, int max) => new()
     {
-        ["@type"] = "QuantitativeValue", ["minValue"] = min, ["maxValue"] = max, ["unitCode"] = "DAY"
+        ["@type"] = "QuantitativeValue",
+        ["minValue"] = min,
+        ["maxValue"] = max,
+        ["unitCode"] = "DAY"
     };
 }
