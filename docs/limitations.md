@@ -1,6 +1,17 @@
 # Known limitations
 
-These limits apply to [HypnoTech 1.2.0](releases/v1.2.0.md).
+[HypnoTech 1.2.0](releases/v1.2.0.md) remains stable. The following candidate
+limits apply to [1.3.0-rc.1](releases/v1.3.0-rc.1.md).
+
+## Discovery and analytics in 1.3
+
+- Managed history must fit in one record per route scope. Review imports and
+  choose smaller scopes for large catalogues. Fixed slugs need host-side uniqueness.
+- Google markup and feeds require explicit configuration and accurate public
+  offers. Publication cannot guarantee indexing or a particular search result.
+- Browser conversions can miss customers who never return. Concurrent Stripe
+  returns with the original pending cookie can double count. Use paid orders
+  for revenue and fulfilment. See [event timing](frontend-integration.md#optional-browser-events).
 
 ## Persistence
 

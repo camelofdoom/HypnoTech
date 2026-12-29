@@ -57,6 +57,31 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
+## Upgrading from 1.2 to 1.3
+
+Test the [release candidate](releases/v1.3.0-rc.1.md) against a disposable copy of
+your data. Pin all modules in Admin, Website and any import tools to the same version.
+Back up the catalogue and audit public URLs before enabling new fields or route policies.
+
+- **MongoDB** keeps existing collection names and IDs. No automatic backfill runs.
+  Upgrade all readers before writing optional merchandise, variant or host SEO fields.
+  Managed routes use a separate `publicRoutes` collection on first use.
+- **PostgreSQL and SQL Server** hosts using the Ecommerce model must migrate
+  `merches` and `merches_Options` before startup, even with unchanged forms.
+  The demo Admin includes `CatalogueOffers` migrations for both providers.
+  `PublicRoutes` and `ArticleSeo` illustrate additional migrations for hosts
+  opting into managed history and article overrides respectively.
+- **Website** keeps the original partial response fields. Test existing layouts,
+  error statuses, caching and checkout before enabling the [shared head](frontend-integration.md#opt-in-to-shared-page-metadata).
+  Leave CMS forms and slug generation unchanged until explicitly configured.
+  [Review legacy slugs](public-routes-and-discovery.md#review-import-and-recover)
+  before importing routes. Keep historical merchant IDs when adopting Google listings.
+- **Rollback** requires preserving URL history and backing up new edits. Stop
+  catalogue writes and new checkout attempts while reconciling changed prices and
+  availability. Keep paid callbacks running. Restore compatible documents before
+  starting older MongoDB readers that reject additional keys. Keep additive SQL
+  columns until both older hosts are verified. Export new data before dropping it.
+
 ## CMS forms and browser caching
 
 Nested list fields support [custom labels](cms-models.md#relationships-ordering-and-nested-data)

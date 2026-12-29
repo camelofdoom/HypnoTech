@@ -26,6 +26,11 @@ Stripe Checkout, promotions and regional tracked delivery alongside PayPal v1.
 Try the [Stripe sandbox checkout](examples/README.md#try-stripe-in-the-sandbox)
 and [promotion editor](examples/README.md#promotions) in Lantern House.
 
+[1.3.0-rc.1](docs/releases/v1.3.0-rc.1.md) is for testing shared page metadata,
+stable public URLs, catalogue offers, Google listings, optional CMS search controls
+and browser events. Review the [upgrade steps](docs/compatibility.md#upgrading-from-12-to-13)
+before using the candidate in a test environment.
+
 When upgrading from 1.1, switch to the [camelofdoom NuGet feed](docs/nuget-packaging-plan.md#restore-packages)
 and review the [database changes](docs/compatibility.md#payment-provider-configuration)
 before updating Admin and Website. Relational hosts need migrations even

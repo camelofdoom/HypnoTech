@@ -1,8 +1,8 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — v1.3 in development.** Phases 1–6 are implemented in the engine and Lantern House. Stable package publication and site adoption remain separate steps. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
+**Status — [v1.3 release candidate 1](releases/v1.3.0-rc.1.md).** Phases 1–6 are implemented in the engine and Lantern House. Stable package publication and site adoption remain separate steps. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
 
-**Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
+**Release order** — verify the [candidate packages](nuget-packaging-plan.md) from the v1.3 branch and test consumer compatibility in isolation. After acceptance, prepare the stable 1.3.0 release from verified `main`. Keep the existing site and analytics integration unchanged during assessment.
 
 ## What to build first
 
