@@ -149,15 +149,14 @@ public sealed class MetadataNavigationTests(DemoEndToEndFixture fixture) : DemoP
     public Task Redirect_replaces_history_and_an_unusable_response_loads_a_full_document() =>
         RunJourneyAsync(nameof(Redirect_replaces_history_and_an_unusable_response_loads_a_full_document), async page =>
         {
+            const string oldProduct = "/shop/old-product";
+            await Fixture.SeedProductRedirectAsync(oldProduct, Product, TestContext.Current.CancellationToken);
             await page.GotoAsync(Fixture.WebsiteUrl + "/Shop");
-            await page.RouteAsync("**/old-product", route => route.FulfillAsync(new()
-            {
-                Status = 302,
-                Headers = new Dictionary<string, string> { ["Location"] = Product }
-            }));
-            await NavigateAsync(page, "/old-product");
+            await page.WaitForFunctionAsync("() => window.demoEvents?.length");
+            await NavigateAsync(page, oldProduct);
             await Assertions.Expect(page.GetByTestId("product-detail")).ToBeVisibleAsync();
             Assert.EndsWith(Product, page.Url);
+            Assert.Equal(["page:viewed", "page:viewed", "product:viewed"], await page.EvaluateAsync<string[]>("demoEvents"));
             await page.GoBackAsync();
             await Assertions.Expect(page.GetByTestId("shop-list")).ToBeVisibleAsync();
             await page.GoForwardAsync();
