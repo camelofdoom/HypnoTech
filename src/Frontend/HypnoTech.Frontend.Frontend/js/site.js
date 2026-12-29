@@ -141,6 +141,7 @@
                 router.updatePageLinks();
                 if (request === activeRequest) executePageScript(data.script);
                 if (request === activeRequest) events.trigger('page-loaded');
+                if (request === activeRequest) notifyView();
             } catch (error) {
                 request.onerror();
             }
@@ -148,10 +149,18 @@
         request.send();
     }
 
+    function notifyView() {
+        events.notify('page:viewed');
+        if (document.querySelector('#content [data-hypnotech-product]')) {
+            events.notify('product:viewed');
+        }
+    }
+
     router.on(/.*/, getPage).resolve();
     resolvingHistory = false;
 
     $(document).ready(function () {
         executePageScript(document.getElementById('page-script').value);
+        if (!activeRequest) notifyView();
     });
 }());

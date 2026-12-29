@@ -39,6 +39,7 @@
     }
 </header>
 @section Scripts {
+    <hypnotech-checkout-event />
     @if ((Model == "CREATED" || (paid && order == null)) && Context.Request.Headers["Sec-Fetch-Site"] == "cross-site")
     {
         // Check once with the Strict checkout cookie after an external payment redirect.

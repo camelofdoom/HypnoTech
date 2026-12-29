@@ -201,6 +201,7 @@ public sealed class DemoEndToEndFixture : IAsyncLifetime
         startInfo.Environment["ASPNETCORE_URLS"] = $"https://127.0.0.1:{port}";
         startInfo.Environment["ASPNETCORE_Kestrel__Certificates__Default__Path"] = _certificatePath;
         startInfo.Environment["ASPNETCORE_Kestrel__Certificates__Default__Password"] = _certificatePassword;
+        startInfo.Environment["Demo__RecordEvents"] = "true";
         startInfo.Environment["Demo__Provider"] = ProviderName;
         switch (ProviderName)
         {

@@ -1,4 +1,16 @@
 (() => {
+    if (document.body.hasAttribute("data-record-events")) {
+        // Local, per-document demonstration only. No storage or network requests.
+        window.demoEvents = [];
+        for (const name of [
+            "page:viewed", "product:viewed", "cart:itemAdded", "cart:itemRemoved",
+            "checkout:started", "checkout:paymentStarted", "checkout:paymentFailed",
+            "checkout:cancelled", "checkout:completed"
+        ]) {
+            events.on(name, () => window.demoEvents.push(name));
+        }
+    }
+
     window.demoCart = {
         execute: function () {
             const cart = document.getElementById("cart-page");

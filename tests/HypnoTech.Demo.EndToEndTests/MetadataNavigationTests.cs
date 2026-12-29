@@ -87,6 +87,7 @@ public sealed class MetadataNavigationTests(DemoEndToEndFixture fixture) : DemoP
         RunJourneyAsync(nameof(Late_success_and_failure_cannot_overwrite_a_newer_legacy_response), async page =>
         {
             await page.GotoAsync(Fixture.WebsiteUrl + Product);
+            await page.WaitForFunctionAsync("() => window.demoEvents?.includes('product:viewed')");
             // Control completion order without sleeps, including the obsolete network failure.
             await page.EvaluateAsync("""
                 () => {
@@ -118,6 +119,7 @@ public sealed class MetadataNavigationTests(DemoEndToEndFixture fixture) : DemoP
             await Assertions.Expect(page.Locator("head script[type='application/ld+json']")).ToHaveCountAsync(0);
             Assert.Equal("New\n\tLine 2", await page.Locator("#content pre").TextContentAsync());
             Assert.Equal(1, await page.EvaluateAsync<int>("loaded"));
+            Assert.Equal(["page:viewed", "product:viewed", "page:viewed"], await page.EvaluateAsync<string[]>("demoEvents"));
             Assert.Equal(1, await page.EvaluateAsync<int>("executed"));
             Assert.EndsWith("/new", page.Url);
         });

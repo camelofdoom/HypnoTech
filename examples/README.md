@@ -364,6 +364,19 @@ tests exercise reservations using synthetic payment responses. Closing a
 browser leaves an open payment pending. PayPal orders abandoned without a
 return or cancellation stay reserved until their outcome is resolved.
 
+## Inspect browser events locally
+
+Start the demo with `Demo__RecordEvents=true ./examples/run-demo.sh`. Open the shop,
+follow the risograph link and add it to the basket. Inspect `window.demoEvents` in
+the browser console. Expect two `page:viewed` entries, then `product:viewed` and
+`cart:itemAdded`. Opening checkout starts a new document with a new list. A valid
+basket adds `checkout:started`, even with payments disabled.
+
+The [recorder](HypnoTech.Demo.Website.Frontend/js/site.js) is off by default. It
+stores only names in the current document and sends nothing. See the
+[event reference](../docs/frontend-integration.md#optional-browser-events) for retries,
+verified returns and the limits of abandonment estimates.
+
 ## Payment settings
 
 Open **Settings → Configuration** in Admin. Lantern House shows PayPal and

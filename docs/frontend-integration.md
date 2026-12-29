@@ -391,6 +391,65 @@ The fallback uses the existing persistent `window.cartModel`, so the drawer and 
 show the same state. The same function runs on an initial full cart page and after
 partial navigation; the binding check prevents applying Knockout twice.
 
+## Optional browser events
+
+Load the v1.3 Frontend bundle and register listeners once in a persistent site script,
+after the shared bundles and before document ready. Add the Ecommerce bundle for the
+basket and checkout. Each callback receives **zero arguments**. For example, a host
+can translate a new name to one already used by its funnel.
+
+```javascript
+events.on("cart:itemAdded", () => record("Added to basket"));
+events.on("checkout:completed", () => record("Purchase complete"));
+```
+
+Here `record` belongs to the site. HypnoTech installs no analytics provider, creates
+no analytics cookies and queues no tracking requests. `events.notify` calls a snapshot
+of the listeners in registration order, isolates exceptions and catches rejected promises.
+It does not wait for a network response before a redirect. Existing `events.trigger`
+commands keep their original arguments, timing and error handling.
+
+| Notification | Counting rule |
+| --- | --- |
+| `page:viewed` | After the initial page script, then after each winning partial update has applied its head, content, script and legacy `page-loaded` handlers. |
+| `product:viewed` | Immediately after the page view if `#content` contains an element with `data-hypnotech-product`. Mark the detail article only. Selecting an option in place leaves the view count unchanged. |
+| `cart:itemAdded`, `cart:itemRemoved` | Once per shopper action after the changed quantity is written and read back, before `cart:updated`. Includes direct `cart:addItem`, quantity controls, line removal, unavailable-item removal and manual clear. Repricing, promotional refreshes, unchanged writes and `cart:clear` receipt cleanup are silent. |
+| `checkout:started` | Once per checkout view model when a quote for the current basket first has items and no unavailable lines. Country, delivery and discount changes do not restart it. |
+| `checkout:paymentStarted` | Each successful Stripe mount or PayPal handoff. Going back to delivery and reopening payment counts another attempt. |
+| `checkout:paymentFailed` | A rejected submission, HTTP payment error or Stripe setup failure. Local validation, aborted requests, status zero and leaving are excluded. A rejection can mean a stale price. Private declines inside a provider iframe are outside this signal. |
+| `checkout:cancelled` | A verified return for an order stored as cancelled. This can include expiration. It does not establish the buyer’s intent. |
+| `checkout:completed` | A verified paid return as described below. A webhook by itself produces no browser event. |
+
+A reload creates a fresh document and can count another page view and checkout start.
+Restoring the existing document from the back-forward cache adds neither. A new winning
+history navigation counts normally. Estimate abandonment from missing later steps within
+the site's funnel window. Closing a tab or editing delivery never signals cancellation.
+
+### Return pages
+
+Place `<hypnotech-checkout-event />` in the `Scripts` section after the shared bundles
+on full-document StripeReturn, Complete and Cancelled views. Keep receipt and basket
+logic independent of the helper. It emits at most one fixed notification script per
+request, after the document's page view, using the built-in checkout service.
+
+- Stripe requires the protected pending session to match a stored COMPLETE or SHIPPED
+  order. The server switches the existing cookie to receipt access only. Pending,
+  retry and public status responses stay silent. A later confirmed return can count.
+  Sequential refreshes remain silent across servers sharing data protection keys and
+  order storage. Simultaneous requests with the original cookie or a replay can duplicate
+  an event. There is no timer or process-local deduplication cache.
+- PayPal requires a completed sale and the request that first completes the stored
+  order. A repeated execution or lookup of an existing receipt cannot count again.
+  For cancellation the helper checks the protected payment in TempData against the
+  cancelled order, then consumes it. A URL alone is insufficient.
+
+Browser counts are estimates. A customer can leave before returning or block scripts.
+Keep revenue reconciliation, emails and fulfilment on the server. When adopting these
+events, preserve existing provider names and remove equivalent observers in the same
+deployment. Check the provider's automatic URL and referrer collection separately.
+Never forward checkout fields, identifiers, raw URLs or command arguments. For a
+local example see [Lantern House](../examples/README.md#inspect-browser-events-locally).
+
 ## Code that survives content replacement
 
 Direct listeners attached to elements inside `#content` disappear when the router

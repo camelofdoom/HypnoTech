@@ -91,12 +91,14 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         }
 
         // Keep receipt access on refresh without treating a new, identical basket as a retry.
-        internal void Confirm(string sessionId)
+        internal bool Confirm(string sessionId)
         {
             if (IsSession(sessionId) && _state.Fingerprint != null)
             {
                 Remember(sessionId, null, []);
+                return true;
             }
+            return false;
         }
 
         internal void Forget(string sessionId)

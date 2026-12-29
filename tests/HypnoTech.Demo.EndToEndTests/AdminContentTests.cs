@@ -67,7 +67,11 @@ public sealed class AdminContentTests : DemoPageTest
                 await add.ClickAsync();
                 await shop.GotoAsync($"{Fixture.WebsiteUrl}/Checkout");
                 var checkout = shop.GetByTestId("checkout-page");
+                await Assertions.Expect(checkout.GetByText("Remove unavailable items")).ToBeVisibleAsync();
+                Assert.Equal(["page:viewed"], await shop.EvaluateAsync<string[]>("demoEvents"));
                 await checkout.GetByText("Remove unavailable items").ClickAsync();
+                await shop.WaitForFunctionAsync("() => demoEvents.includes('checkout:started')");
+                Assert.Equal(["page:viewed", "cart:itemRemoved", "checkout:started"], await shop.EvaluateAsync<string[]>("demoEvents"));
                 await Assertions.Expect(checkout.GetByText("Remove unavailable items")).ToBeHiddenAsync();
                 await Assertions.Expect(checkout).ToContainTextAsync("Lantern House risograph (Amber)");
             }

@@ -147,12 +147,14 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             PaypalConfig config)
         {
 
+            var sale = result.Transactions?.FirstOrDefault()?.RelatedResources?.FirstOrDefault()?.Sale;
             var executed = new PaypalExecuteResponse
             {
                 EmailAddress = result.Payer?.PayerInfo?.Email,
                 PaymentId = paymentId,
                 PayerId = payerId,
-                SaleId = result.Transactions?.FirstOrDefault()?.RelatedResources?.FirstOrDefault()?.Sale?.Id,
+                SaleId = sale?.Id,
+                SaleCompleted = sale?.State == "completed" && !string.IsNullOrEmpty(sale.Id),
                 Status = "SUCCESS"
             };
             executed.SaleUrl = config.SalesUrl + executed.SaleId;

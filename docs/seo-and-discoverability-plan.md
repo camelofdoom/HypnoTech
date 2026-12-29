@@ -1,6 +1,6 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — v1.3 in development.** Phases 1–5 are implemented in the engine and Lantern House. Phase 6 remains planned. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
+**Status — v1.3 in development.** Phases 1–6 are implemented in the engine and Lantern House. Stable package publication and site adoption remain separate steps. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
 
 **Release order** — complete and verify all six phases in HypnoTech, then publish and verify the stable 1.3.0 packages. Begin the Walls of Eryx upgrade and site-specific SEO work only after that release. Keep the existing site and its analytics integration unchanged during engine development.
 
@@ -284,23 +284,30 @@ map.EnableSeo(DemoSeo.Titles, DemoSeo.Articles,
 
 ## 6. Publish analytics events at the source
 
-Extend the [existing event bus](../src/Frontend/HypnoTech.Frontend.Frontend/js/events.js) with optional notifications. Preserve `page-loaded`, `cart:addItem`, `cart:updated` and other current event contracts. Sites translate notifications to their chosen provider. The engine should load no third-party analytics code.
+The [event bus](../src/Frontend/HypnoTech.Frontend.Frontend/js/events.js) supports optional, argument-free notifications through `events.on`. The [integration guide](frontend-integration.md#optional-browser-events) covers registration, timing, retries and how to adopt the return-page helper. The engine loads no third-party analytics code.
 
-| Proposed event | When to emit |
+| Event | When it fires |
 | --- | --- |
-| `page:viewed` | Initial page or completed navigation, once the winning response and metadata are applied |
-| `product:viewed` | A host-designated product detail view becomes current |
-| `cart:itemAdded`, `cart:itemRemoved` | A confirmed quantity change, including direct grid additions. Exclude repricing and promotion refreshes |
-| `checkout:started` | First valid non-empty basket on the checkout page |
-| `checkout:paymentStarted` | Payment UI successfully opens or the provider handoff begins |
-| `checkout:paymentFailed`, `checkout:cancelled` | An explicit failure or confirmed cancellation. A page exit alone establishes neither |
-| `checkout:completed` | The returning browser receives a verified paid order confirmation. Exclude pending and unverified returns |
+| `page:viewed` | Initial page or winning partial after the metadata, content and page script are current |
+| `product:viewed` | Immediately after a page view containing the host's `data-hypnotech-product` detail marker |
+| `cart:itemAdded`, `cart:itemRemoved` | One confirmed quantity change per shopper action, including direct additions. Repricing, promotion refreshes and receipt cleanup stay silent |
+| `checkout:started` | First valid non-empty basket per checkout view model |
+| `checkout:paymentStarted` | Each successful Stripe mount or PayPal handoff |
+| `checkout:paymentFailed` | Rejected submission, HTTP payment error or failed Stripe setup. Declines inside a hosted iframe may be invisible |
+| `checkout:cancelled` | Verified return with a cancelled order. Exiting a page or editing delivery is insufficient |
+| `checkout:completed` | First eligible paid return. Pending and public status pages stay silent |
 
-- [ ] Define ordering, retry and deduplication semantics for direct loads, partial navigation, refreshes, restored tabs and multiple processes. Keep payment confirmation authoritative on the server. Browser conversions are estimates because a buyer may never return. Keep order totals and fulfilment independent of tracking success.
-- [ ] Allow only documented, minimal event data. Exclude addresses, email, raw URLs and referrers, payment or session references, order IDs, discount codes and form values. Isolate subscriber failures from navigation and checkout.
-- [ ] Demonstrate a local recording adapter with no outbound traffic. Preserve existing downstream event names when a host migrates. Replace its old observers in the same rollout to prevent double counting.
+- [x] Define the counting scope. A reload creates a new view and can start a new checkout. Restoring a live tab adds neither. Stripe uses the existing protected pending-to-receipt transition. PayPal requires a completed sale and a new order completion. A customer who never returns can be missed. Concurrent Stripe returns with the same pending cookie can count twice.
+- [x] Send names only. Keep URLs, form values, personal data, discount codes and identifiers out of notifications. Isolate synchronous exceptions and promise rejections from later subscribers and the checkout flow.
+- [x] Demonstrate a [local, opt-in recorder](../examples/README.md#inspect-browser-events-locally). Existing commands and their payloads remain available. At site migration, map the events to the existing funnel names and remove equivalent observers in the same rollout.
 
-**Acceptance** — exercise detail-to-purchase and direct-basket journeys, leaving at each step, retries, decline, cancel, delayed confirmation, receipt refresh and a failing subscriber. Confirm no duplicate success event within the defined scope and no sensitive payloads.
+### Phase 6 verification and rollback
+
+[Browser tests](../tests/HypnoTech.Demo.EndToEndTests/AnalyticsEventTests.cs) exercise direct and partial product views, direct basket commands, blocked writes, quantity edits, exits, restored pages and failing observers. The navigation, catalogue and checkout journeys also cover stale responses, unavailable lines, rejected attempts and retries. [Local payment integration tests](../tests/HypnoTech.Demo.IntegrationTests/StripeCheckoutTests.cs) cover delayed webhooks, verified and unverified returns, cancellations, refreshes and shipment. Use stored orders for reconciliation. Infer abandonment from missing later funnel steps.
+
+Local verification on Fedora passed `npm run build:frontend`, `npm run check:frontend` and `./tests/run-solution-tests.sh` with 272 tests including 30 Chromium journeys. The Firefox rerun passed all 30 journeys, and the focused payment tests passed on MongoDB 8 and 9. WebKit still needs a supported Linux runner. No live provider or external package consumer was exercised in this phase.
+
+To roll back, remove the host adapter, product marker and `<hypnotech-checkout-event />` calls. Keep the original basket cleanup, receipt rendering and webhook handling in place. There is no analytics storage migration. No Walls of Eryx or provider configuration changes are part of this phase.
 
 ## Delivery, compatibility and rollback
 
@@ -319,4 +326,4 @@ Extend the [existing event bus](../src/Frontend/HypnoTech.Frontend.Frontend/js/e
 | Where should editor overrides live? | Prefer optional host-mapped fields. Evaluate separate storage for hosts with immutable content models |
 | How much inventory support is needed? | Explicit sellability and per-option restrictions first. Defer quantity reservation |
 | Where do Google-specific rules live? | Keep public quotes in Ecommerce and opt into markup and XML independently through `HypnoTech.Ecommerce.GoogleListings` |
-| What does purchase deduplication guarantee? | Define the time window and process scope before exposing the event. Keep analytics independent of order processing |
+| What does purchase deduplication guarantee? | Suppress sequential receipt refreshes across instances sharing the same keys and order store. Concurrent Stripe returns can duplicate a browser event |

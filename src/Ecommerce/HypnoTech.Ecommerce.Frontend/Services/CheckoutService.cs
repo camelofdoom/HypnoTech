@@ -317,8 +317,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             }
             if (order?.Status is "COMPLETE" or "SHIPPED")
             {
-                _pending.Confirm(sessionId);
-                return new(order.Status, order);
+                return new(order.Status, order)
+                {
+                    Outcome = _pending.Confirm(sessionId) ? CheckoutOutcome.Completed : null
+                };
             }
             if (order?.Status == "CREATED")
             {
@@ -332,6 +334,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             else
             {
                 _pending.Forget(sessionId);
+                return new(order?.Status)
+                {
+                    Outcome = order?.Status == "CANCELLED" ? CheckoutOutcome.Cancelled : null
+                };
             }
             return new(order?.Status);
         }
@@ -358,20 +364,20 @@ namespace HypnoTech.Ecommerce.Frontend.Services
 
             if (payPalResponse.Status == "SUCCESS")
             {
-                payPalResponse.Order = await CompleteOrderAsync(
+                (payPalResponse.Order, payPalResponse.OrderCompleted) = await CompleteOrderAsync(
                     payPalResponse.ToPaymentCompletion(), emailConfig, cancellationToken);
             }
 
             return payPalResponse;
         }
 
-        private async Task<Order> CompleteOrderAsync(
+        private async Task<(Order Order, bool Completed)> CompleteOrderAsync(
             PaymentCompletion completion, EmailConfig emailConfig, CancellationToken cancellationToken)
         {
             var order = await _orderRepository.CompleteOrderAsync(completion, cancellationToken);
             if (order == null)
             {
-                return await _orderRepository.GetOrderAsync(completion.PaymentId, cancellationToken);
+                return (await _orderRepository.GetOrderAsync(completion.PaymentId, cancellationToken), false);
             }
 
             if (!string.IsNullOrEmpty(order.EmailAddress))
@@ -405,7 +411,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 "Order",
                 new OrderEmailViewModel(order),
                 cancellationToken);
-            return order;
+            return (order, true);
         }
 
         public Task CancelAsync(string paymentId, CancellationToken cancellationToken = default)

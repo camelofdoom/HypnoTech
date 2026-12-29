@@ -168,13 +168,16 @@ public sealed class AdminAuthenticationTests : DemoPageTest
         {
             // Both the Checkout Session response and Stripe.js stay inside the test browser.
             string request = null;
+            var attempts = 0;
             await page.RouteAsync("**/Checkout/PayWithStripe*", async route =>
             {
                 request = route.Request.PostData;
                 await route.FulfillAsync(new()
                 {
                     ContentType = "application/json",
-                    Body = """{"status":"SUCCESS","clientSecret":"local_session","publishableKey":"pk_test_example"}"""
+                    Body = ++attempts == 1
+                        ? """{"status":"INVALID","validationMessage":"Local payment declined"}"""
+                        : """{"status":"SUCCESS","clientSecret":"local_session","publishableKey":"pk_test_example"}"""
                 });
             });
             await page.RouteAsync("https://js.stripe.com/**", route => route.FulfillAsync(new()
@@ -207,9 +210,21 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             await pay.ClickAsync();
             Assert.Null(request);
             await Assertions.Expect(page.Locator(".validationMessage").First).ToBeVisibleAsync();
+            await page.EvaluateAsync("() => window.dispatchEvent(new PageTransitionEvent('pagehide'))");
+            Assert.Equal(["page:viewed", "checkout:started"], await page.EvaluateAsync<string[]>("demoEvents"));
+            await page.EvaluateAsync("""
+                () => {
+                    events.on("checkout:paymentFailed", () => { throw new Error("observer"); });
+                    events.on("checkout:paymentStarted", async () => { throw new Error("observer"); });
+                }
+                """);
             await EnterDeliveryAddressAsync(page, "Synthetic Buyer");
             await page.GetByLabel("Delivery method").SelectOptionAsync(new SelectOptionValue { Index = 1 });
             await Assertions.Expect(page.Locator(".order-summary")).ToContainTextAsync("£21.50");
+            await pay.ClickAsync();
+            await Assertions.Expect(page.Locator("#payment-error")).ToHaveTextAsync("Local payment declined");
+            Assert.Equal(["page:viewed", "checkout:started", "checkout:paymentFailed"],
+                await page.EvaluateAsync<string[]>("demoEvents"));
             await pay.ClickAsync();
             var embedded = page.Locator("#stripe-checkout");
             await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
@@ -226,6 +241,9 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             await page.GetByLabel("Full name").FillAsync("Second Buyer");
             await pay.ClickAsync();
             await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
+            await page.EvaluateAsync("() => window.dispatchEvent(new PageTransitionEvent('pagehide'))");
+            Assert.Equal(["page:viewed", "checkout:started", "checkout:paymentFailed",
+                "checkout:paymentStarted", "checkout:paymentStarted"], await page.EvaluateAsync<string[]>("demoEvents"));
             Assert.Contains("address[name]=Second Buyer", System.Net.WebUtility.UrlDecode(request));
 
             request = null;

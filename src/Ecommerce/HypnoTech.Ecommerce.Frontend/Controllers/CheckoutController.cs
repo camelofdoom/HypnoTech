@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
@@ -81,6 +82,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             }
             // Existing host views use the status string as their model.
             ViewData[nameof(Order)] = result.Order;
+            if (result.Outcome != null)
+            {
+                HttpContext.Items[typeof(CheckoutOutcome)] = result.Outcome;
+            }
             return result.Status == null ? NotFound() : View(model: result.Status);
         }
 
@@ -98,6 +103,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
                 payerId,
                 HttpContext.RequestAborted);
 
+            if (result is { SaleCompleted: true, OrderCompleted: true, Order.Status: "COMPLETE" or "SHIPPED" })
+            {
+                HttpContext.Items[typeof(CheckoutOutcome)] = CheckoutOutcome.Completed;
+            }
             return View(result);
         }
 
@@ -108,6 +117,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             if (!string.IsNullOrEmpty(paymentId))
             {
                 await _checkoutService.CancelAsync(paymentId, HttpContext.RequestAborted);
+                if (!paymentId.StartsWith("cs_", StringComparison.Ordinal))
+                {
+                    HttpContext.Items[typeof(CheckoutOutcome)] = new CheckoutOutcome(false, paymentId);
+                }
             }
 
             return View();

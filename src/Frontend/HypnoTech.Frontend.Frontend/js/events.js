@@ -14,6 +14,9 @@
     var queue = {};
 
     function EventHandler(callback) {
+        this.notify = function () {
+            return callback();
+        };
         this.trigger = function (args) {
             callback(args);
         };
@@ -42,6 +45,19 @@
             }
 
             processEventQueue(eventQueue, args, target, false);
+        },
+
+        // Optional observers get no command payload and cannot interrupt another handler.
+        notify: function (eventName) {
+            var handlers = queue[eventName];
+            if (!handlers) return;
+            handlers.slice().forEach(function (handler) {
+                try {
+                    Promise.resolve(handler.notify()).catch(function () {});
+                } catch (_) {
+                    // Tracking is best effort. Do not log potentially private exception details.
+                }
+            });
         },
 
         on: function (eventName, callback) {

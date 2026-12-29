@@ -10783,6 +10783,9 @@ return jQuery;
     var queue = {};
 
     function EventHandler(callback) {
+        this.notify = function () {
+            return callback();
+        };
         this.trigger = function (args) {
             callback(args);
         };
@@ -10811,6 +10814,19 @@ return jQuery;
             }
 
             processEventQueue(eventQueue, args, target, false);
+        },
+
+        // Optional observers get no command payload and cannot interrupt another handler.
+        notify: function (eventName) {
+            var handlers = queue[eventName];
+            if (!handlers) return;
+            handlers.slice().forEach(function (handler) {
+                try {
+                    Promise.resolve(handler.notify()).catch(function () {});
+                } catch (_) {
+                    // Tracking is best effort. Do not log potentially private exception details.
+                }
+            });
         },
 
         on: function (eventName, callback) {
@@ -11063,6 +11079,7 @@ return jQuery;
                 router.updatePageLinks();
                 if (request === activeRequest) executePageScript(data.script);
                 if (request === activeRequest) events.trigger('page-loaded');
+                if (request === activeRequest) notifyView();
             } catch (error) {
                 request.onerror();
             }
@@ -11070,10 +11087,18 @@ return jQuery;
         request.send();
     }
 
+    function notifyView() {
+        events.notify('page:viewed');
+        if (document.querySelector('#content [data-hypnotech-product]')) {
+            events.notify('product:viewed');
+        }
+    }
+
     router.on(/.*/, getPage).resolve();
     resolvingHistory = false;
 
     $(document).ready(function () {
         executePageScript(document.getElementById('page-script').value);
+        if (!activeRequest) notifyView();
     });
 }());
