@@ -134,7 +134,7 @@ is interrupted, resubmitting can send duplicates. Tests can replace
 
 ## Unsubscribe page
 
-RC2 ships a [default Razor view](../../src/Common/HypnoTech.Common.Emails/Views/MailingList/Unsubscribe.cshtml).
+HypnoTech 1.4 ships a [default Razor view](../../src/Common/HypnoTech.Common.Emails/Views/MailingList/Unsubscribe.cshtml).
 A Website can override it by adding `Views/MailingList/Unsubscribe.cshtml` at
 the same path. Keep `AddMailingList` and `MapMailingListUnsubscribe` unchanged.
 The [demo](../../examples/HypnoTech.Demo.Website/Views/MailingList/Unsubscribe.cshtml)

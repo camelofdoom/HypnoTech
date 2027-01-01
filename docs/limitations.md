@@ -1,6 +1,6 @@
 # Known limitations
 
-## Order retention and mailing lists in [1.4.0-rc.2](releases/v1.4.0-rc.2.md)
+## Order retention and mailing lists in [1.4.0](releases/v1.4.0.md)
 
 - [Cleanup](operations/order-retention.md) skips missing dates. The host supplies
   holds and accounting deadlines. Redaction does not remove copies from mailboxes,
