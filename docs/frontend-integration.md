@@ -313,6 +313,8 @@ opens the drawer instead:
 
 <aside id="basket-drawer" aria-hidden="true">
     <div id="cart">
+        <partial name="_CalculationError" />
+        <!-- ko ifnot: calculationError -->
         <p data-bind="visible: items().length === 0">Your basket is empty.</p>
         <div data-bind="foreach: items">
             <strong data-bind="text: displayName"></strong>
@@ -322,6 +324,7 @@ opens the drawer instead:
         <strong data-bind="text: formattedSubtotal"></strong>
         <a asp-controller="Checkout" asp-action="Index">Checkout</a>
         <button type="button" data-bind="click: clearCart">Clear basket</button>
+        <!-- /ko -->
     </div>
 </aside>
 
@@ -336,6 +339,29 @@ boundary. Synchronize `aria-expanded` and `aria-hidden` when the host opens or c
 the drawer. Lantern House also opens the basket after `cart:addItem` on wider screens,
 closes it on `cart:emptied`, and makes its player and basket drawers mutually exclusive.
 
+### Recovering from failed basket and delivery requests
+
+Update the Frontend and Ecommerce scripts together. Failed price requests stay on
+the current page. An empty basket needs no request. For a custom layout, include
+the shared [retry partial](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Views/Shared/_CalculationError.cshtml)
+inside each bound basket and checkout. The host controls placement and styling.
+Keep the retry button outside any block hidden when the basket has no loaded items.
+
+- Both view models expose `calculationError`, `calculating` and `retryCalculation`. Hide stale
+  prices, the empty message and checkout links while `calculationError()` has text.
+- Checkout keeps the address and blocks payment until the calculation succeeds. Show
+  the ordinary delivery warning only for `deliveryUnavailable() && !calculationError()`.
+  Retry recalculates the current basket with the requested delivery method.
+  It never starts payment. Bind payment errors to `paymentError`.
+- The public `ajax.get`, `ajax.post` and `ajax.postWithFiles` helpers accept an
+  optional final failure callback after the data argument. It replaces the
+  default redirect and receives the jQuery failure arguments, including aborts.
+  Adding `.fail()` to the returned request alone leaves the default handler active.
+  Unhandled failures go to `/Error/500` unless aborted, rejected with HTTP 400 or
+  already on an error route.
+
+### Checkout
+
 The [example checkout](../examples/HypnoTech.Demo.Website/Views/Checkout/Index.cshtml)
 uses one delivery form. Render the `payWithPaypal` and `payWithStripe` buttons
 according to `CheckoutViewModel.PaypalEnabled` and `StripeEnabled`. Keep the
@@ -346,7 +372,7 @@ only on selection. See [sandbox setup](../examples/README.md#try-stripe-in-the-s
 for return URLs, notifications and the content security policy.
 
 Bind the delivery selector to `deliveryOptions` and `specialDelivery`. Show
-it when `showPostage` is true. Each option includes its quoted postage price.
+it when `showPostage` is true. Each option includes the calculated postage.
 Use `formattedPostage` for standard postage and `formattedTrackingSurcharge`
 for the upgrade when selected. The server includes the upgrade in
 `formattedTotal`. See the [regional rate example](../examples/README.md#postage-profiles).
@@ -451,7 +477,7 @@ commands keep their original arguments, timing and error handling.
 | `page:viewed` | After the initial page script, then after each winning partial update has applied its head, content, script and legacy `page-loaded` handlers. |
 | `product:viewed` | Immediately after the page view if `#content` contains an element with `data-hypnotech-product`. Mark the detail article only. Selecting an option in place leaves the view count unchanged. |
 | `cart:itemAdded`, `cart:itemRemoved` | Once per shopper action after the changed quantity is written and read back, before `cart:updated`. Includes direct `cart:addItem`, quantity controls, line removal, unavailable-item removal and manual clear. Repricing, promotional refreshes, unchanged writes and `cart:clear` receipt cleanup are silent. |
-| `checkout:started` | Once per checkout view model when a quote for the current basket first has items and no unavailable lines. Country, delivery and discount changes do not restart it. |
+| `checkout:started` | Once per checkout view model when the first successful calculation includes items and no unavailable lines. Country, delivery and discount changes do not restart it. |
 | `checkout:paymentStarted` | Each successful Stripe mount or PayPal handoff. Going back to delivery and reopening payment counts another attempt. |
 | `checkout:paymentFailed` | A rejected submission, HTTP payment error or Stripe setup failure. Local validation, aborted requests, status zero and leaving are excluded. A rejection can mean a stale price. Private declines inside a provider iframe are outside this signal. |
 | `checkout:cancelled` | A verified return for an order stored as cancelled. This can include expiration. It does not establish the buyer’s intent. |

@@ -10,6 +10,8 @@
 <section id="cart-page" class="section cart-layout" data-testid="cart-page">
     <div>
         <h2>Items</h2>
+        <partial name="_CalculationError" />
+        <!-- ko ifnot: calculationError -->
         @await Html.PartialAsync("_UnavailableItems")
         <p data-bind="visible: items().length === 0 && !unavailable.items().length">Your basket is empty.</p>
         <div data-bind="foreach: items" data-testid="cart-items">
@@ -28,8 +30,9 @@
         </div>
         @await Html.PartialAsync("_BasketRewards")
         <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
+        <!-- /ko -->
     </div>
-    <aside class="order-summary">
+    <aside class="order-summary" data-bind="visible: !calculationError()">
         <h2>Summary</h2>
         @await Html.PartialAsync("_DiscountCode")
         <dl>

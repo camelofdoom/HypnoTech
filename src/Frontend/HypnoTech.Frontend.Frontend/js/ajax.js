@@ -28,10 +28,11 @@
         }
     }
 
-    function failHander(response) {
-        if (!["abort", "Bad Request"].includes(response.statusText)) {
-            window.location = "/Home/Error";
+    function failHandler(response, status) {
+        if (status === "abort" || response.status === 400 || /^\/error(?:\/|$)/i.test(window.location.pathname)) {
+            return;
         }
+        window.location.assign("/Error/500");
     }
 
     function addTimestampToUrl(url) {
@@ -46,24 +47,24 @@
     }
 
     return {
-        get: function (url, data) {
+        get: function (url, data, onFailure) {
             url = addTimestampToUrl(url);
             var xhr = $.get(url, data);
 
-            xhr.done(doneHandler).fail(failHander);
+            xhr.done(doneHandler).fail(onFailure || failHandler);
             return xhr;
         },
-        post: function (url, data) {
+        post: function (url, data, onFailure) {
             url = addTimestampToUrl(url);
             data = data || {};
 
             addAntiForgeryToken(data);
             var xhr = $.post(url, data);
 
-            xhr.done(doneHandler).fail(failHander);
+            xhr.done(doneHandler).fail(onFailure || failHandler);
             return xhr;
         },
-        postWithFiles: function (url, files, data) {
+        postWithFiles: function (url, files, data, onFailure) {
             url = addTimestampToUrl(url);
             var formData = new FormData();
 
@@ -86,7 +87,7 @@
             };
 
             var xhr = $.ajax(options);
-            xhr.done(doneHandler).fail(failHander);
+            xhr.done(doneHandler).fail(onFailure || failHandler);
 
             return xhr;
         }

@@ -19,6 +19,8 @@
     <div class="checkout-details">
         <fieldset data-bind="disable: processing">
             <h2>Items</h2>
+            <partial name="_CalculationError" />
+            <!-- ko ifnot: calculationError -->
             @await Html.PartialAsync("_UnavailableItems")
             <p data-bind="visible: items().length === 0 && !unavailable.items().length && !deliveryUnavailable()">Your basket is empty.</p>
             <div data-bind="foreach: items">
@@ -40,6 +42,7 @@
                 </div>
             </div>
             <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
+            <!-- /ko -->
             @if (paymentsEnabled)
             {
                 <div class="address-fields" data-bind="visible: items().length">
@@ -56,7 +59,7 @@
     </div>
     <aside class="order-summary">
         <h2>Delivery calculation</h2>
-        <p role="alert" style="display:none" data-bind="visible: deliveryUnavailable">Delivery is unavailable. Check your basket or choose another country.</p>
+        <p role="alert" style="display:none" data-bind="visible: deliveryUnavailable() && !calculationError()">Delivery is unavailable. Check your basket or choose another country.</p>
         <label for="checkout-country">Delivery country</label>
         <select id="checkout-country" data-bind="disable: processing, options: countries, optionsText: 'name', optionsValue: 'code', value: countryCode"></select>
         <div data-bind="visible: showPostage" style="display:none">
@@ -64,7 +67,7 @@
             <select id="checkout-delivery" data-bind="disable: processing() || calculating(), options: deliveryOptions, optionsText: 'text', optionsValue: 'value', value: specialDelivery"></select>
         </div>
         @await Html.PartialAsync("_DiscountCode")
-        <dl>
+        <dl data-bind="visible: !calculationError()">
             <div class="sale-saving" data-bind="visible: discount"><dt>You save</dt><dd data-bind="text: formattedDiscount"></dd></div>
             <div><dt>Items</dt><dd data-bind="text: formattedSubtotal">£0.00</dd></div>
             <div data-bind="visible: showPostage"><dt>Postage</dt><dd data-bind="text: formattedPostage">£0.00</dd></div>

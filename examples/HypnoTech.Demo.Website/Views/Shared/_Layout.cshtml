@@ -54,6 +54,8 @@
             <button type="button" data-cart-close aria-label="Close basket">Close</button>
         </div>
         <div id="cart">
+            <partial name="_CalculationError" />
+            <!-- ko ifnot: calculationError -->
             @await Html.PartialAsync("_UnavailableItems")
             <p data-bind="visible: items().length === 0 && !unavailable.items().length">Your basket is empty.</p>
             <div class="drawer-cart-items" data-bind="foreach: items" data-testid="drawer-cart-items">
@@ -78,6 +80,7 @@
             </div>
             <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="visible: !unavailable.items().length, css: { disabled: items().length === 0 }">Review demo checkout</a>
             <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
+            <!-- /ko -->
             <p class="fine-print">Demo orders only. No real payments or deliveries.</p>
         </div>
     </aside>
