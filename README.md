@@ -21,6 +21,12 @@ models, rendering, or data-access design.
 
 ## Status
 
+[HypnoTech 1.4.0-rc.1](docs/releases/v1.4.0-rc.1.md) is available for consumer
+testing. It adds optional [order retention](docs/operations/order-retention.md),
+[paid checkout signup and branded mailing list updates](docs/operations/mailing-list.md).
+Review the [namespace and database changes](docs/compatibility.md#upgrading-from-13-to-14)
+before upgrading either host.
+
 [HypnoTech 1.3.1](docs/releases/v1.3.1.md) is the stable release. It adds
 [optional server-side Stripe checkout counts](docs/frontend-integration.md#optional-server-side-stripe-checkout-counts).
 The default is off. Upgrading from 1.3.0 requires no database changes.

@@ -1,6 +1,15 @@
 # Known limitations
 
-The following limits apply to [HypnoTech 1.3.1](releases/v1.3.1.md).
+## Order retention and mailing lists in [1.4.0-rc.1](releases/v1.4.0-rc.1.md)
+
+- [Cleanup](operations/order-retention.md) skips missing dates. The host supplies
+  holds and accounting deadlines. Redaction does not remove copies from mailboxes,
+  provider systems, backups or logs.
+- [Signup](operations/mailing-list.md) requires a verified paid Stripe order.
+  Signup failures leave order processing intact and have no automatic retry.
+- The editor sends small updates sequentially during the request. Check the
+  result before resubmitting an interrupted send to avoid duplicate emails.
+  Unsubscribing deletes the entry. Reconcile withdrawals after restoring backups.
 
 ## Discovery and analytics in 1.3
 

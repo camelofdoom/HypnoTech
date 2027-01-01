@@ -57,7 +57,7 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
-## Upgrading to the v1.4 development branch
+## Upgrading from 1.3 to 1.4
 
 Rebuild consumers and update any direct references to these public types.
 The old namespaces have no forwarding aliases.
@@ -72,9 +72,21 @@ Update log filters to the [new category](frontend-integration.md#optional-server
 HypnoTech implements flash messages locally. No Vereyon package is required.
 The demo persistence types now use their provider folders as namespace suffixes.
 
-Apply the [order retention migration](operations/order-retention.md) for EF hosts.
-Retention is opt-in. See the [hosted service index](architecture.md#hosted-services)
-for startup tasks and recurring jobs.
+Pin all modules to [1.4.0-rc.1](releases/v1.4.0-rc.1.md) during testing.
+Update the checkout JavaScript with the server. Retention, mailing list
+management and checkout signup each need explicit registration.
+
+- **EF Core** ecommerce hosts need the nullable [retention fields](operations/order-retention.md)
+  and checkout consent column before upgrading either host, even with both
+  features off. Add the subscriber table only when using [mailing lists](operations/mailing-list.md).
+- **MongoDB** uses optional fields and a separate subscriber collection.
+  Upgrade all readers together. There is no automatic backfill.
+- **Rollback** requires checking reader compatibility before reverting either
+  host. Keep unsubscribe links working and preserve the subscriber collection.
+  Cleanup can permanently remove data. Rehearse on a disposable copy first.
+
+See the [hosted service index](architecture.md#hosted-services) for startup
+tasks and recurring jobs.
 
 ## Upgrading from 1.3.0 to 1.3.1
 
