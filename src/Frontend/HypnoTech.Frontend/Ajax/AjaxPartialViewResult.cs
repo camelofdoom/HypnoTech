@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using HypnoTech.Frontend.Metadata;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -15,7 +16,10 @@ namespace HypnoTech.Frontend.Ajax
     {
         private readonly string _viewName;
         private readonly Controller _controller;
-        public int? StatusCode => _viewName.Equals("NotFound") || _controller.Response.StatusCode == 404 ? 404 : 200;
+        public int? StatusCode => _viewName == "NotFound" && _controller.Response.StatusCode == 200
+            ? 404 : _controller.Response.StatusCode;
+
+        public ResolvedPageMetadata Metadata { get; private set; }
 
         public string ContentType { get; set; }
 
@@ -72,14 +76,16 @@ namespace HypnoTech.Frontend.Ajax
                     new HtmlHelperOptions()
                 );
 
+                context.HttpContext.Response.StatusCode = StatusCode.Value;
                 await viewResult.View.RenderAsync(viewContext);
+                Metadata = context.HttpContext.RequestServices.GetService<PageMetadataResolver>()?.Resolve(viewContext);
+                CanonicalUrl = Metadata?.CanonicalUrl;
 
                 Title = viewContext.ViewData["Title"]?.ToString();
                 Script = viewContext.ViewData["Script"]?.ToString();
                 Description = viewContext.ViewData["Description"]?.ToString();
 
-                Html = writer.GetStringBuilder().ToString();
-                Html = Html.Replace("\r", "").Replace("\n", "").Replace("\t", "");
+                Html = writer.ToString();
 
                 context.HttpContext.Response.Headers[HeaderNames.CacheControl] = "no-store, no-cache, must-revalidate, post-check=0, precheck=0";
                 context.HttpContext.Response.Headers[HeaderNames.Pragma] = "no-cache";

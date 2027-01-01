@@ -1,7 +1,7 @@
 @model MerchItem
 @inject HypnoTech.Ecommerce.Frontend.Services.Interfaces.IPromotionService Promotions
 @{
-    var prices = await Promotions.GetProductPricesAsync(Model, Context.RequestAborted);
+    var prices = (await Promotions.GetProductPricesAsync(Model, Context.RequestAborted)).Where(p => p.CanBuy).ToList();
     var lowest = prices.MinBy(p => p.UnitPrice);
     var varies = prices.Any(p => p.UnitPrice != lowest.UnitPrice);
 }
@@ -10,5 +10,12 @@
     {
         <text>From </text>
     }
-    @await Html.PartialAsync("_UnitPrice", lowest)
+    @if (lowest == null)
+    {
+        <text>Sold out</text>
+    }
+    else
+    {
+        @await Html.PartialAsync("_UnitPrice", lowest)
+    }
 </p>

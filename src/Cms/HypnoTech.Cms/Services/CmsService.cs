@@ -13,7 +13,10 @@ using HypnoTech.Cms.FormMemberImplementations;
 using HypnoTech.Cms.Forms;
 using HypnoTech.Cms.Forms.Controls;
 using HypnoTech.Cms.Helpers;
+using HypnoTech.Cms.Models;
 using HypnoTech.Cms.Services.Interfaces;
+using HypnoTech.Common.Dal.Routing;
+using HypnoTech.Common.Search;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using StringExtensions = HypnoTech.Common.Extensions.StringExtensions;
@@ -26,6 +29,15 @@ namespace HypnoTech.Cms.Services
         private readonly ICmsImageUploadService _imageUploadService;
         private readonly string _baseFilePath;
         private readonly ISelectListRepository _selectListRepository;
+
+        private readonly CmsRouteWriter<TClass> _routes;
+
+        public CmsService(ICmsRepository<TClass> repository, ICmsImageUploadService imageUploadService,
+            IConfiguration config, ISelectListRepository selectListRepository, IEnumerable<CmsRouteWriter<TClass>> routes)
+            : this(repository, imageUploadService, config, selectListRepository)
+        {
+            _routes = routes.SingleOrDefault();
+        }
 
         public CmsService(ICmsRepository<TClass> repository, ICmsImageUploadService imageUploadService, IConfiguration config, ISelectListRepository selectListRepository)
         {
@@ -71,12 +83,18 @@ namespace HypnoTech.Cms.Services
             List<string> addedFiles,
             CancellationToken cancellationToken = default)
         {
-            await HandleFileUploadsAsync(model, files, addedFiles, cancellationToken);
-            PopulateGeneratedMembers(model);
+            await CheckDestinationsAsync(model, false, cancellationToken);
+            var image = await HandleFileUploadsAsync(model, files, addedFiles, cancellationToken);
+            var stored = await PopulateGeneratedMembersAsync(model, false, cancellationToken);
             NormaliseDates(model);
             ApplyDefaultValuesToHiddenFields(model);
+            var seo = FormClassMapping.GetMapping<TClass>().Seo;
+            var requestedSlug = seo?.RequestedSlug(model);
+            seo?.Prepare(model, stored, image);
 
-            await _repository.AddAsync(model, cancellationToken);
+            await (_routes == null
+                ? _repository.AddAsync(model, cancellationToken)
+                : _routes.SaveAsync(_repository, model, true, requestedSlug, cancellationToken));
         }
 
         public async Task DuplicateAsync(
@@ -100,13 +118,19 @@ namespace HypnoTech.Cms.Services
             List<string> removedFiles,
             CancellationToken cancellationToken = default)
         {
+            await CheckDestinationsAsync(model, true, cancellationToken);
             HandleRemovedFiles(removedFiles);
-            await HandleFileUploadsAsync(model, files, addedFiles, cancellationToken);
-            PopulateGeneratedMembers(model);
+            var image = await HandleFileUploadsAsync(model, files, addedFiles, cancellationToken);
+            var stored = await PopulateGeneratedMembersAsync(model, true, cancellationToken);
             NormaliseDates(model);
             ApplyDefaultValuesToHiddenFields(model);
+            var seo = FormClassMapping.GetMapping<TClass>().Seo;
+            var requestedSlug = seo?.RequestedSlug(model);
+            seo?.Prepare(model, stored, image);
 
-            await _repository.EditAsync(model, cancellationToken);
+            await (_routes == null
+                ? _repository.EditAsync(model, cancellationToken)
+                : _routes.SaveAsync(_repository, model, false, requestedSlug, cancellationToken));
         }
 
         public async Task RemoveAsync(string id, CancellationToken cancellationToken = default)
@@ -124,13 +148,16 @@ namespace HypnoTech.Cms.Services
                     }
                 }
             }
-            await _repository.RemoveAsync(id, cancellationToken);
+            await (_routes == null
+                ? _repository.RemoveAsync(id, cancellationToken)
+                : _routes.RemoveAsync(_repository, id, cancellationToken));
         }
 
         public async Task<AddForm> BuildAddFormAsync(CancellationToken cancellationToken = default)
         {
             var mapping = FormClassMapping.GetMapping<TClass>();
             var form = new AddForm(mapping);
+            await BuildSeoAsync(form, null, false, cancellationToken);
             await BuildSelectListsAsync(form, cancellationToken);
             return form;
         }
@@ -142,6 +169,7 @@ namespace HypnoTech.Cms.Services
             var mapping = FormClassMapping.GetMapping<TClass>();
             var entity = await GetByIdAsync(id, cancellationToken);
             var form = new EditForm(mapping, entity);
+            await BuildSeoAsync(form, entity, true, cancellationToken);
             await BuildSelectListsAsync(form, cancellationToken);
             return form;
         }
@@ -153,6 +181,7 @@ namespace HypnoTech.Cms.Services
             var mapping = FormClassMapping.GetMapping<TClass>();
             var entity = await GetByIdAsync(id, cancellationToken);
             var form = new DuplicateForm(mapping, entity);
+            await BuildSeoAsync(form, entity, false, cancellationToken);
             await BuildSelectListsAsync(form, cancellationToken);
             return form;
         }
@@ -166,7 +195,46 @@ namespace HypnoTech.Cms.Services
             var mapping = FormClassMapping.GetMapping<TClass>();
             Form form = isEdit ? new EditForm(mapping, model) : new AddForm(mapping, model);
             await BuildSelectListsAsync(form, cancellationToken);
-            return (form.Validate(addedFiles), form);
+            await BuildSeoAsync(form, model, isEdit, cancellationToken);
+            return (form.Validate(addedFiles) && form.Seo?.Error == null, form);
+        }
+
+        // Direct service callers can bypass form validation. Check destinations before touching files.
+        private async Task CheckDestinationsAsync(TClass model, bool editing, CancellationToken token)
+        {
+            var mapping = FormClassMapping.GetMapping<TClass>();
+            if (mapping.Seo == null || model is not ISeoPage { Seo: { } fields }) return;
+            IEnumerable<TClass> others = [];
+            if (!string.IsNullOrWhiteSpace(fields.CanonicalUrl))
+            {
+                var id = editing ? mapping.GetId(model) : null;
+                var rows = await _repository.GetAllAsync<object>(cancellationToken: token);
+                others = rows.Where(row => mapping.GetId(row) != id);
+            }
+            if (mapping.Seo.DestinationError(model, others) is { } error) throw new RouteConflictException(error);
+        }
+
+        private async Task BuildSeoAsync(Form form, TClass model, bool editing, CancellationToken token)
+        {
+            var mapping = FormClassMapping.GetMapping<TClass>();
+            if (mapping.Seo == null) return;
+            var id = editing && model != null ? mapping.GetId(model) : null;
+            var rows = model == null ? Array.Empty<TClass>() : await _repository.GetAllAsync<object>(cancellationToken: token);
+            var stored = id == null ? null : rows.FirstOrDefault(row => mapping.GetId(row) == id);
+            form.Seo = mapping.Seo.Editor(model, stored == null ? null : _routes?.Slug(stored),
+                rows.Where(row => mapping.GetId(row) != id));
+            if (form.Seo.RequestedSlug is { } slug)
+            {
+                if (_routes == null) throw new InvalidOperationException("Slug editing requires AddCmsRoutes.");
+                try
+                {
+                    await _routes.CheckSlugAsync(_repository, id, slug, token);
+                }
+                catch (RouteConflictException conflict)
+                {
+                    form.Seo.Error = conflict.Message;
+                }
+            }
         }
 
         private async Task BuildSelectListsAsync(Form form, CancellationToken cancellationToken)
@@ -247,12 +315,13 @@ namespace HypnoTech.Cms.Services
             return clonePath.Replace(_baseFilePath, string.Empty);
         }
 
-        private async Task HandleFileUploadsAsync(
+        private async Task<UploadedImage> HandleFileUploadsAsync(
             TClass model,
             List<IFormFile> files,
             List<string> addedFiles,
             CancellationToken cancellationToken)
         {
+            UploadedImage uploaded = null;
             for (int i = 0; i < files.Count; i++)
             {
                 var file = files[i];
@@ -273,12 +342,18 @@ namespace HypnoTech.Cms.Services
 
                 if (memberMapping is ImageUploadInputMapping imageMapping)
                 {
-                    var path = await _imageUploadService.AddImageAsync(
-                        file,
-                        imageMapping.TargetDirectory,
-                        imageMapping.MaxHeight,
-                        imageMapping.MaxWidth,
-                        cancellationToken);
+                    string path;
+                    if (mapping.Seo?.ImageField == fileProperty)
+                    {
+                        uploaded = await _imageUploadService.AddMeasuredImageAsync(file, imageMapping.TargetDirectory,
+                            imageMapping.MaxHeight, imageMapping.MaxWidth, cancellationToken);
+                        path = uploaded.Path;
+                    }
+                    else
+                    {
+                        path = await _imageUploadService.AddImageAsync(file, imageMapping.TargetDirectory,
+                            imageMapping.MaxHeight, imageMapping.MaxWidth, cancellationToken);
+                    }
                     typeof(TClass).GetProperty(fileProperty)?.SetValue(model, path);
                 }
                 else if (memberMapping is PhotoGalleryInputMapping photoGalleryMapping)
@@ -317,6 +392,7 @@ namespace HypnoTech.Cms.Services
                     }
                 }
             }
+            return uploaded;
         }
 
         private void HandleRemovedFiles(List<string> removedFiles)
@@ -347,13 +423,34 @@ namespace HypnoTech.Cms.Services
             }
         }
 
-        private void PopulateGeneratedMembers(TClass model)
+        private async Task<TClass> PopulateGeneratedMembersAsync(TClass model, bool editing, CancellationToken cancellationToken)
         {
             var mapping = FormClassMapping.GetMapping<TClass>();
-            foreach (var generated in mapping.MemberMappings.Where(p => p is GeneratedMemberMapping<TClass>))
+            TClass stored = null;
+            if (mapping.MergeStoredValues != null || mapping.Seo != null)
             {
-                ((GeneratedMemberMapping<TClass>)generated).Generate(model);
+                if (editing)
+                {
+                    stored = await _repository.GetByIdAsync(mapping.GetId(model), cancellationToken)
+                        ?? throw new InvalidOperationException("Cannot preserve values for missing content.");
+                }
+                mapping.MergeStoredValues?.Invoke(model, stored);
             }
+            foreach (var generated in mapping.MemberMappings.OfType<GeneratedMemberMapping<TClass>>())
+            {
+                if (editing && generated.PreserveOnEdit)
+                {
+                    // Never trust a hidden form value to identify the existing public URL.
+                    stored ??= await _repository.GetByIdAsync(mapping.GetId(model), cancellationToken)
+                        ?? throw new InvalidOperationException("Cannot preserve generated values for missing content.");
+                    generated.Restore(model, stored);
+                }
+                else
+                {
+                    generated.Generate(model);
+                }
+            }
+            return stored;
         }
 
         private void ApplyDefaultValuesToHiddenFields(TClass model)

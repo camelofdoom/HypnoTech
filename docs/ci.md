@@ -39,9 +39,9 @@ runners; Ubuntu 24.04 continues to cover the normal build and container-free sui
 ## Portability checks
 
 `Platform smoke` builds the solution and runs the CMS, Common, and architecture suites
-on standard `ubuntu-24.04`, `windows-2025`, and `macos-15-intel` runners. The matrix is
-informative and non-blocking because Linux is the only production platform
-currently claimed.
+on `ubuntu-24.04` and `windows-2025`. This matrix is informative and non-blocking.
+The Intel macOS smoke job is paused because of runner availability. The three
+Playwright browser jobs continue to run on Linux.
 
 ## Cost and security controls
 

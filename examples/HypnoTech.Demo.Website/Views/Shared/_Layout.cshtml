@@ -1,16 +1,15 @@
 @using HypnoTech.Frontend.Caching
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="Description" content="@ViewData["Description"]" />
-    <link rel="canonical" href="@($"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.PathBase}{Context.Request.Path}{Context.Request.QueryString}")" />
-    <title>@ViewData["Title"] - Lantern House</title>
+    <hypnotech-metadata />
     <link rel="icon" href="~/images/brand-mark.svg" type="image/svg+xml" />
     <site-styles></site-styles>
 </head>
-<body>
+<body data-record-events="@(Configuration["Demo:RecordEvents"] == "true" ? "true" : null)">
     @Html.AntiForgeryToken()
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
@@ -55,7 +54,8 @@
             <button type="button" data-cart-close aria-label="Close basket">Close</button>
         </div>
         <div id="cart">
-            <p data-bind="visible: items().length === 0">Your basket is empty.</p>
+            @await Html.PartialAsync("_UnavailableItems")
+            <p data-bind="visible: items().length === 0 && !unavailable.items().length">Your basket is empty.</p>
             <div class="drawer-cart-items" data-bind="foreach: items" data-testid="drawer-cart-items">
                 <div class="drawer-cart-row">
                     <div>
@@ -76,7 +76,7 @@
                 <div>Subtotal<small class="sale-saving" data-bind="visible: discount">You save <span data-bind="text: formattedDiscount"></span></small></div>
                 <strong data-bind="text: formattedSubtotal">£0.00</strong>
             </div>
-            <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="css: { disabled: items().length === 0 }">Review demo checkout</a>
+            <a class="button button-primary" asp-controller="Checkout" asp-action="Index" data-bind="visible: !unavailable.items().length, css: { disabled: items().length === 0 }">Review demo checkout</a>
             <button class="text-button" type="button" data-bind="click: clearCart, visible: items().length > 0">Clear basket</button>
             <p class="fine-print">Demo orders only. No real payments or deliveries.</p>
         </div>

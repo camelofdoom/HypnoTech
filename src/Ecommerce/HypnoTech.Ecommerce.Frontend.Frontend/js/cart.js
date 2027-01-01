@@ -8,11 +8,17 @@ function updateCookieName() {
     }
 }
 
-function writeCartToCookie(cart) {
+function writeCartToCookie(cart, previousCount) {
     updateCookieName();
-    Cookies.set(cookieName, JSON.stringify(cart));
+    var value = JSON.stringify(cart);
+    Cookies.set(cookieName, value);
     if (cart.length === 0) {
         Cookies.expire(cookieName + "-promotion");
+    }
+    // Only shopper actions supply a previous count. Receipt cleanup also writes an empty cart.
+    if (previousCount !== undefined && previousCount !== cart.length &&
+        Cookies.get(cookieName) === value) {
+        events.notify?.(cart.length > previousCount ? "cart:itemAdded" : "cart:itemRemoved");
     }
 }
 
@@ -28,14 +34,15 @@ function matchesCartItem(cartItem, item) {
 
 // A per-order limit can put copies of the same variant on separate price lines.
 function removeCartUnits(item, quantity) {
-    var remaining = readCartFromCookie().filter(function (unit) {
+    var cart = readCartFromCookie();
+    var remaining = cart.filter(function (unit) {
         if (quantity > 0 && matchesCartItem(unit, item)) {
             quantity--;
             return false;
         }
         return true;
     });
-    writeCartToCookie(remaining);
+    writeCartToCookie(remaining, cart.length);
     events.trigger("cart:updated");
     if (remaining.length === 0) {
         events.trigger("cart:emptied");
@@ -45,7 +52,7 @@ function removeCartUnits(item, quantity) {
 events.on("cart:addItem", function (item) {
     var cart = readCartFromCookie();
     cart.push(item);
-    writeCartToCookie(cart);
+    writeCartToCookie(cart, cart.length - 1);
 
     events.trigger("cart:updated");
 });
@@ -157,10 +164,27 @@ function BasketRewardViewModel(reward) {
     };
 }
 
+function UnavailableItemsViewModel() {
+    var self = this;
+    self.items = ko.observableArray([]);
+    self.remove = function () {
+        var cart = readCartFromCookie();
+        var remaining = cart.filter(function (unit) {
+            return unit && !self.items().some(function (item) {
+                return item && unit.merchId === item.merchId && (unit.optionId || "") === (item.optionId || "");
+            });
+        });
+        writeCartToCookie(remaining, cart.length);
+        events.trigger("cart:updated");
+        if (!remaining.length) events.trigger("cart:emptied");
+    };
+}
+
 function CartViewModel() {
     var self = this;
 
     self.items = ko.observableArray([]);
+    self.unavailable = new UnavailableItemsViewModel();
     self.rewardChoices = ko.observableArray([]);
     self.promotion = new PromotionCodeViewModel();
     self.subTotal = ko.observable(0);
@@ -184,6 +208,7 @@ function CartViewModel() {
                 items: cart,
                 promotionCode: self.promotion.read()
             }).done(function (data) {
+                self.unavailable.items(data.unavailableItems || []);
                 self.items([]);
                 for (var i = 0; i < data.items.length; i++) {
                     self.items.push(new CartItemViewModel(data.items[i]));
@@ -197,6 +222,7 @@ function CartViewModel() {
             });
         } else {
             self.items([]);
+            self.unavailable.items([]);
             self.rewardChoices([]);
         }
     }
@@ -206,7 +232,7 @@ function CartViewModel() {
     };
 
     self.clearCart = function () {
-        writeCartToCookie([]);
+        writeCartToCookie([], readCartFromCookie().length);
         events.trigger("cart:updated");
         events.trigger("cart:emptied");
     };

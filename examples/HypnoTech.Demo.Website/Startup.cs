@@ -7,10 +7,13 @@ using HypnoTech.Demo.Website.Persistence;
 using HypnoTech.Demo.Website.Services;
 using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Ecommerce.Dal.MongoDb;
+using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Startup;
+using HypnoTech.Ecommerce.GoogleListings;
 using HypnoTech.EntityFrameworkCore.PostgreSql;
 using HypnoTech.EntityFrameworkCore.SqlServer;
+using HypnoTech.Frontend.Metadata;
 using HypnoTech.Frontend.Startup;
 using HypnoTech.Media.Dal.EntityFrameworkCore;
 using HypnoTech.Media.Dal.MongoDb;
@@ -19,6 +22,7 @@ using HypnoTech.MongoDb;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,8 +46,29 @@ public sealed class Startup
 
         services.AddHttpContextAccessor();
         services.UseHypnoTech(Environment);
+        services.AddPageMetadata(options =>
+        {
+            options.UseTitleRules(DemoSeo.Titles);
+            options.Defaults = new PageMetadata
+            {
+                Description = "Lantern House is the fictional public example for the HypnoTech CMS, media and ecommerce engine."
+            };
+        });
         services.AddMediaFrontend<DemoAudioTrackEnrichmentService>(Configuration);
-        services.AddEcommerce(Configuration);
+        services.AddEcommerce(Configuration, catalogue => catalogue
+            .WithDefaultBrand("Lantern House")
+            .WithDefaultCondition(ProductCondition.New));
+        services.AddGoogleListings(options =>
+        {
+            options.Seller = "Lantern House";
+            options.ShopPath = "/Shop";
+            options.PublishMarkup = Configuration.GetValue<bool>("GoogleListings:PublishMarkup");
+            options.FeedPath = Configuration["GoogleListings:FeedPath"];
+            options.Markets.Add(new("GB", "Standard post"));
+            options.ProductPath = (links, product, option) =>
+                links.GetPathByAction("Details", "Shop", new { slug = product.Slug, option });
+        });
+        services.AddDemoDiscovery(Configuration);
         services.AddScoped<CheckoutConfiguration, DemoPaymentSafety>();
 
         switch (Configuration.GetValue("Demo:Provider", "MongoDb"))
@@ -122,6 +147,7 @@ public sealed class Startup
             await next();
         });
 
+        app.UseGoogleMerchantFeed();
         app.ConfigureHypnoTech(Environment, Configuration);
     }
 

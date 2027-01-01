@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using HypnoTech.Common.Dal.Routing;
 using HypnoTech.Common.Dtos.Requests;
 using HypnoTech.Common.Models;
 using HypnoTech.Common.Models.Settings;
@@ -13,6 +14,74 @@ namespace HypnoTech.Persistence.ContractTests.Common;
 public abstract class CommonRepositoryProviderContractTests
 {
     protected abstract IEnumerable<ICommonRepositoryContractContext> CreateContractContexts();
+
+    [Fact]
+    public Task Routes_reserve_aliases_across_concurrent_writes_and_failed_saves() =>
+        ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            var routes = new PublicRoutes(context.PublicRoutes);
+            var scope = new RouteScope("public.test", "/stories", "en");
+            Task SaveAsync(string id) => routes.UpdateAsync(scope, (batch, _) =>
+            {
+                batch.Set(new(id, "/stories/first", SlugMode.Generate));
+                return Task.CompletedTask;
+            }, token);
+
+            await Task.WhenAll(SaveAsync("one"), SaveAsync("two"), SaveAsync("three"));
+            var before = await routes.ReadAsync(scope, token);
+            Assert.Equal(["/stories/first", "/stories/first-2", "/stories/first-3"],
+                before.Entries.Select(row => row.Path).Order());
+            var original = before.FindByPath("/stories/first").Id;
+
+            await routes.UpdateAsync(scope, (batch, _) =>
+            {
+                Assert.Equal("/stories/first", batch.Set(new(original, "/stories/changed-title")).Path);
+                batch.Set(new(original, "/stories/second", SlugMode.Manual));
+                batch.Set(new(original, "/stories/third", SlugMode.Manual));
+                batch.Set(new(original, "/stories/parent/third", SlugMode.Manual));
+                return Task.CompletedTask;
+            }, token);
+            var snapshot = await context.PublicRoutes.ReadAsync(scope.Key, token);
+            var report = await routes.PreviewAsync(scope, [
+                new("other", "/stories/FIRST", SlugMode.Manual),
+                new("empty", "/stories/"),
+                new("reserved", "/stories/edit"),
+                new("foreign", "//foreign.test/page"),
+                new("traversal", "/stories/../private"),
+                new("new", "/stories/first", SlugMode.Generate)
+            ], token);
+            Assert.Equal(8, report.Issues.Count);
+            Assert.Contains(report.Proposed, row => row.Path == "/stories/first-4");
+            Assert.Equal(snapshot, await context.PublicRoutes.ReadAsync(scope.Key, token));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => routes.UpdateAsync(scope, (batch, _) =>
+            {
+                batch.Set(new(original, "/stories/failed", SlugMode.Manual));
+                throw new InvalidOperationException("Synthetic failure");
+            }, token));
+            var after = await routes.ReadAsync(scope, token);
+            Assert.Null(after.FindByPath("/stories/failed"));
+            foreach (var alias in new[] { "first", "second", "third" })
+            {
+                Assert.Equal("/stories/parent/third", after.FindByPath("/stories/" + alias).Path);
+            }
+            await routes.UpdateAsync(scope, (batch, _) =>
+            {
+                batch.Retire(original);
+                return Task.CompletedTask;
+            }, token);
+            Assert.False((await routes.ReadAsync(scope, token)).FindByPath("/stories/first").Published);
+            await routes.UpdateAsync(scope, (batch, _) =>
+            {
+                batch.Set(new(original, "/stories/parent/third"));
+                return Task.CompletedTask;
+            }, token);
+            Assert.True((await routes.ReadAsync(scope, token)).FindByPath("/stories/first").Published);
+            Assert.Empty((await routes.ReadAsync(scope with { Language = "fr" }, token)).Entries);
+            Assert.Empty((await routes.ReadAsync(scope with { Host = "other.test" }, token)).Entries);
+            Assert.False(await context.PublicRoutes.TryReplaceAsync(snapshot, token));
+        });
 
     [Fact]
     public async Task Navbar_returns_only_enabled_links_in_display_order_and_honours_cancellation()

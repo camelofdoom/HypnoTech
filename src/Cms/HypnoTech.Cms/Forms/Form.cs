@@ -24,6 +24,8 @@ namespace HypnoTech.Cms.Forms
 
         public List<FormControl> Controls { get; }
 
+        public SeoEditor Seo { get; internal set; }
+
         public bool HasBeenValidated { get; private set; }
 
         public bool Validate(List<string> addedFiles)

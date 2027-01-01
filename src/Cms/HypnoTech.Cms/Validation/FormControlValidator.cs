@@ -104,6 +104,12 @@ namespace HypnoTech.Cms.Validation
 
         private static bool ValidateCustom(FormControl control, List<string> addedFiles)
         {
+            if (control is ListInputFormControl list && list.ValidateMembers() is string error)
+            {
+                control.ValidationMessage = error;
+                return false;
+            }
+
             if (control.Mapping.CustomStringValidator != null && control is IHasValue stringValue)
             {
                 var result = control.Mapping.CustomStringValidator.Invoke(stringValue.Value?.ToString());

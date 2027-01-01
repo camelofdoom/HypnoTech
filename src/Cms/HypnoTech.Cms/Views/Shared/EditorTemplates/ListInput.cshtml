@@ -67,6 +67,12 @@
             {
                 <textarea class="form-control" id="@field.Id" data-bind="wysiwyg: selectedItem().@field.MemberNameJs, wysiwygConfig: {@((field as RichTextListMemberMapping)?.TinyMceOptions)}"></textarea>
             }
+            else if (field is StaticSelectListListMemberMapping { IsCheckbox: true } checkbox)
+            {
+                <input type="checkbox" id="@field.Id" data-on="@checkbox.Values[1].Value" data-off="@checkbox.Values[0].Value"
+                       data-bind="checked: selectedItem().@(field.MemberNameJs)() === $element.dataset.on,
+                                  event: { change: function (_, e) { selectedItem().@(field.MemberNameJs)(e.target.checked ? e.target.dataset.on : e.target.dataset.off) } }" />
+            }
             else if (field.InputType == InputType.StaticSelectList)
             {
                 <select class="form-control" id="@field.Id" data-bind="value: selectedItem().@field.MemberNameJs">

@@ -1,5 +1,9 @@
+using System;
+using System.Linq;
 using HypnoTech.Frontend.Ajax;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Net.Http.Headers;
 
 namespace HypnoTech.Frontend.Controllers
 {
@@ -22,7 +26,13 @@ namespace HypnoTech.Frontend.Controllers
 
         public ActionResult AjaxPartialView(object viewModel, string viewName)
         {
-            if (Request.Headers.ContainsKey("X-Partial-Request"))
+            const string partialHeader = "X-Partial-Request";
+            var vary = Response.Headers.GetCommaSeparatedValues(HeaderNames.Vary);
+            if (!vary.Contains("*") && !vary.Contains(partialHeader, StringComparer.OrdinalIgnoreCase))
+            {
+                Response.Headers.AppendCommaSeparatedValues(HeaderNames.Vary, partialHeader);
+            }
+            if (Request.Headers.ContainsKey(partialHeader))
             {
                 return new AjaxPartialViewResult(this, viewModel, viewName);
             }

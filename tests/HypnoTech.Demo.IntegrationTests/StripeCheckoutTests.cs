@@ -297,10 +297,17 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 Assert.Empty(requests);
                 Assert.Empty(paypal.RequestPaths);
                 form["summary.expectedTotal"] = total.ToString("F2");
+                string paymentCookie = null;
                 async Task<string> StartPayPalAsync()
                 {
                     using var payment = await client.PostAsync("/Checkout/Pay", new FormUrlEncodedContent(form), token);
-                    return await payment.Content.ReadAsStringAsync(token);
+                    var result = await payment.Content.ReadAsStringAsync(token);
+                    if (result.Contains("SUCCESS"))
+                    {
+                        paymentCookie = payment.Headers.GetValues("Set-Cookie")
+                            .Single(c => c.Contains("TempData")).Split(';')[0];
+                    }
+                    return result;
                 }
                 if (pair)
                 {
@@ -339,7 +346,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                     await CheckUsesAsync(1, 0);
                     Assert.Contains("total has changed", await (await PayAsync()).Content.ReadAsStringAsync(token));
                     Assert.Empty(requests);
-                    await service.CancelAsync(paypalOrder.PaymentId, token);
+                    const string cancelUrl = "/Checkout/Cancelled?paymentId=PAY-SYNTHETIC";
+                    using var cancel = new HttpRequestMessage(HttpMethod.Get, cancelUrl);
+                    cancel.Headers.Add("Cookie", paymentCookie);
+                    using var cancelled = await client.SendAsync(cancel, token);
+                    Assert.Contains("checkout:cancelled", await cancelled.Content.ReadAsStringAsync(token));
+                    Assert.DoesNotContain("checkout:cancelled", await client.GetStringAsync(cancelUrl, token));
                     await CheckUsesAsync(0, 0);
                     Assert.Equal("INVALID", (await service.CompleteAsync(paypalOrder.PaymentId, "payer", token)).Status);
                     Assert.DoesNotContain("/v1/payments/payment/PAY-SYNTHETIC/execute", paypal.RequestPaths);
@@ -429,6 +441,10 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             {
                 Assert.Equal(["GET", "GET", "GET", "POST", "GET", "POST"], sessionCalls);
                 Assert.Equal("CANCELLED", (await orders.GetOrderAsync("cs_test_previous", token)).Status);
+                const string cancelledUrl = "/Checkout/StripeReturn?session_id=cs_test_previous";
+                Assert.Contains("checkout:cancelled", await client.GetStringAsync(cancelledUrl, token));
+                using var other = new HttpClient { BaseAddress = client.BaseAddress };
+                Assert.DoesNotContain("checkout:cancelled", await other.GetStringAsync(cancelledUrl, token));
                 Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
                     id: "cs_test_previous", status: "unpaid"));
                 await CheckUsesAsync(1, 0);
@@ -499,11 +515,20 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await CheckUsesAsync(pair ? 1 : 2, 0);
             }
             UsePendingSession(response);
+            // A disabled variant must block retries, without blocking the signed payment callback.
+            var merch = db.GetCollection<BsonDocument>("merches");
+            var print = new BsonDocument("slug", "lantern-house-risograph");
+            await merch.UpdateOneAsync(print, Builders<BsonDocument>.Update.Set("options.1.availability", "SoldOut"),
+                cancellationToken: token);
+            Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
             profile.UnitedKingdom.TrackingSurcharge = 9m;
             await profiles.UpdateProfileAsync(profile, token);
             const string returnUrl = "/Checkout/StripeReturn?session_id=" + SessionId;
             var pending = await client.GetStringAsync(returnUrl, token);
             Assert.Contains("Waiting for payment", pending);
+            Assert.DoesNotContain("cart:clear", pending);
+            Assert.DoesNotContain("checkout:completed", pending);
+            Assert.DoesNotContain("checkout:cancelled", pending);
             Assert.DoesNotContain("1 Test Street", pending);
             Assert.DoesNotContain("buyer@example.test", pending);
 
@@ -520,6 +545,8 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired"));
             var paid = await orders.GetOrderAsync(SessionId, token);
             Assert.Equal("COMPLETE", paid.Status);
+            await merch.UpdateOneAsync(print, Builders<BsonDocument>.Update.Unset("options.1.availability"),
+                cancellationToken: token);
             Assert.Equal("pi_example", paid.SaleId);
             Assert.Equal("buyer@example.test", paid.EmailAddress);
             Assert.Equal(1, (await codes.GetDownloadCodeCollectionAsync(collection.Id, token)).AssignedCodes);
@@ -566,6 +593,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.True(publicReturn.Headers.CacheControl.NoStore);
             var statusOnly = await publicReturn.Content.ReadAsStringAsync(token);
             Assert.Contains("Payment confirmed", statusOnly);
+            Assert.DoesNotContain("checkout:completed", statusOnly);
             Assert.DoesNotContain("1 Test Street", statusOnly);
             Assert.DoesNotContain("buyer@example.test", statusOnly);
             Assert.DoesNotContain("pi_example", statusOnly);
@@ -574,10 +602,15 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             using var redirect = await visitor.SendAsync(external, token);
             var landingPage = await redirect.Content.ReadAsStringAsync(token);
             Assert.Contains("window.location.replace", landingPage);
+            Assert.DoesNotContain("checkout:completed", landingPage);
             Assert.DoesNotContain("buyer@example.test", landingPage);
             using var confirmation = await client.GetAsync(returnUrl, token);
             var receipt = WebUtility.HtmlDecode(await confirmation.Content.ReadAsStringAsync(token));
             Assert.Contains("Payment confirmed", receipt);
+            Assert.Contains("cart:clear", receipt);
+            Assert.Contains("""events.notify?.("checkout:completed")""", receipt);
+            Assert.Equal(receipt.IndexOf("checkout:completed", StringComparison.Ordinal),
+                receipt.LastIndexOf("checkout:completed", StringComparison.Ordinal));
             Assert.Contains("1 Test Street", receipt);
             Assert.Contains("buyer@example.test", receipt);
             Assert.Contains("pi_example", receipt);
@@ -585,9 +618,13 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.DoesNotContain("SYNTHETIC-1", receipt);
             Assert.DoesNotContain("cs_test_checkout_secret", receipt);
             UsePendingSession(confirmation);
-            Assert.Contains("pi_example", await client.GetStringAsync(returnUrl, token));
+            var refreshed = await client.GetStringAsync(returnUrl, token);
+            Assert.Contains("pi_example", refreshed);
+            Assert.DoesNotContain("checkout:completed", refreshed);
             await orders.MarkAsShippedAsync(SessionId, token);
-            Assert.Contains("pi_example", await client.GetStringAsync(returnUrl, token));
+            var shipped = await client.GetStringAsync(returnUrl, token);
+            Assert.Contains("pi_example", shipped);
+            Assert.DoesNotContain("checkout:completed", shipped);
             Assert.Equal(2, Directory.GetFiles("TestEmails").Length);
 
             if (code != null)
@@ -595,7 +632,9 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await CheckUsesAsync(pair ? 0 : 1, 1);
                 if (!pair)
                 {
-                    Assert.Equal("SUCCESS", (await service.CompleteAsync("PAY-SYNTHETIC", "payer", token)).Status);
+                    const string completeUrl = "/Checkout/Complete?paymentId=PAY-SYNTHETIC&payerId=payer";
+                    Assert.Contains("checkout:completed", await client.GetStringAsync(completeUrl, token));
+                    Assert.DoesNotContain("checkout:completed", await client.GetStringAsync(completeUrl, token));
                     await CheckUsesAsync(0, 2);
                 }
                 sale.MaximumTotalUses++;

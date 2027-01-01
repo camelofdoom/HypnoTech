@@ -124,12 +124,13 @@ returns JSON containing:
 }
 ```
 
-The server remains authoritative for routing, authorization and rendering. This is not
-a second client-side application with duplicated templates.
+Both representations include `X-Partial-Request` in `Vary`. Partial JSON preserves Razor
+whitespace, uses `Cache-Control: no-store` and retains the HTTP status, including 404
+and 500. The server handles routing, authorization and rendering.
 
 ### Layout contract
 
-The router expects these stable layout elements:
+Existing hosts can keep their five-field response and this layout:
 
 ```razor
 <meta name="Description" content="@ViewData["Description"]" />
@@ -145,12 +146,93 @@ The router expects these stable layout elements:
 <hypnotech-scripts site-name="Lantern House"></hypnotech-scripts>
 ```
 
-The exact capital `Description` name is part of the current JavaScript contract. The
-scripts tag helper emits the hidden `site-name` and `page-script` values used by the
-router.
+The scripts tag helper emits the hidden `site-name` and `page-script` values. The legacy
+router path appends the site name and can recreate missing canonical and description
+elements. The description selector accepts either capitalisation.
 
 Put only replaceable page content inside `#content`. Site navigation, persistent
 drawers, dialogs, players and counters belong outside it.
+
+### Opt in to shared page metadata
+
+Use `HypnoTech.Frontend.Startup` and `HypnoTech.Frontend.Metadata`. Register the
+resolver alongside `UseHypnoTech` and set `CanonicalUrl` in public host configuration.
+
+```csharp
+services.AddPageMetadata(options =>
+{
+    options.SiteName = "Lantern House";
+    options.Defaults = new PageMetadata { Description = "An independent arts venue." };
+});
+```
+
+In the layout, replace the title, description, canonical and any other tags the helper
+will own with a single `<hypnotech-metadata />` inside `<head>`. Keep the script helper,
+icons, styles and other host-owned elements. Add `@using HypnoTech.Frontend.Metadata`
+to `_ViewImports.cshtml`. Supply values in the action or page view. A partial view
+skips the layout and `_ViewStart`, so put shared defaults in registration.
+
+```razor
+@{
+    ViewData["Title"] = Model.Name;
+    ViewData[PageMetadata.GeneratedKey] = new PageMetadata
+    {
+        Description = Model.Description,
+        CanonicalUrl = Url.Action("Details", "Shop", new { slug = Model.Slug }),
+        OpenGraphType = "product",
+        Image = new SocialImage(Model.ImagePath, Model.Name)
+    };
+    ViewData[nameof(PageMetadata)] = new PageMetadata { IncludeSiteName = false };
+}
+```
+
+The resolver takes the first supplied **field** from the page override, generated
+metadata, existing `ViewData` keys (`Title`, `Description`, `CanonicalUrl`, `Image`) and
+site defaults, in that order. Null inherits. Empty optional text, a `SocialImage` with
+an empty URL or an empty collection clears an inherited value. A blank title falls
+back to the site name. Descriptions become plain text. The default title policy adds
+`TitleSeparator` and the brand only once if the result fits `TitleTarget` (50 Unicode
+text elements). It logs the length above `TitleWarningThreshold` (55). Long names
+remain intact. These settings express editorial preferences.
+
+Use `Alternates` for language-to-URL pairs, `Robots` for directives and `Card` for
+the Twitter card type. Supply named JSON objects or dictionaries in `JsonLd`. The
+helper preserves keys such as `@id` and escapes script delimiters. Only include public
+facts visible on the page. See the [demo product](../examples/HypnoTech.Demo.Website/Views/Shop/Details.cshtml).
+
+The partial response adds `metadata` with the final title, description, canonical URL,
+robots, alternates, Open Graph, Twitter and JSON-LD. Keep supplying the unbranded
+`ViewData["Title"]` for the original top-level `title`. The updated browser bundle
+replaces elements marked `data-hypnotech-meta` and accepts older five-field replies.
+Deploy the updated bundles with the layout and registration. To roll back, restore
+the previous layout and remove `AddPageMetadata`. No stored data changes are needed.
+
+### Public URL settings
+
+- Set `CanonicalUrl` to the public HTTP(S) origin, for example `https://example.test`.
+  Validation runs when `PublicUrls` is first resolved. Credentials, paths beyond the
+  root, queries and fragments are invalid. Add trusted canonical origins explicitly
+  through `AdditionalCanonicalOrigins`. A differing `HostURL` origin produces a
+  warning. Keep `HostURL` configured for operational links and payment callbacks.
+  The separately stored CMS `MainSite.Url` is used for API and email links. Check it
+  when changing domains. Rendering metadata performs no CMS lookup.
+- Prefer a route generated with `Url.Action`. An unapproved page override falls back
+  to the generated route. Without a route, `PublicUrls.Canonical` uses the request path
+  and path base on the configured origin. It ignores the request host, fragments and
+  all query parameters by default. Allow only public content keys in `QueryKeys`.
+  Validate archive bounds in the action, return 404 for missing pages and set
+  `PageNumber` explicitly. Page one has no query parameter.
+- For an option link, call `PublicUrls.Absolute` with a host-generated route including
+  the validated option. It preserves case and query values. The demo preselects
+  that option while keeping the base product canonical. Absolute media links can
+  use external HTTP(S) origins. Only supply trusted media and alternate URLs.
+- The built-in Checkout controller sends no-store responses. The helper emits a
+  title and `noindex` for checkout and HTTP errors, omitting canonical, social
+  and structured data. For a custom transaction page set `ViewData["Checkout"] = true`,
+  apply no-store and use a generic title without transaction identifiers.
+
+For stable slugs, redirects, sitemap providers and robots settings, see
+[Public URLs and discovery](public-routes-and-discovery.md).
 
 ### Opt links in
 
@@ -309,6 +391,65 @@ The fallback uses the existing persistent `window.cartModel`, so the drawer and 
 show the same state. The same function runs on an initial full cart page and after
 partial navigation; the binding check prevents applying Knockout twice.
 
+## Optional browser events
+
+Load the v1.3 Frontend bundle and register listeners once in a persistent site script,
+after the shared bundles and before document ready. Add the Ecommerce bundle for the
+basket and checkout. Each callback receives **zero arguments**. For example, a host
+can translate a new name to one already used by its funnel.
+
+```javascript
+events.on("cart:itemAdded", () => record("Added to basket"));
+events.on("checkout:completed", () => record("Purchase complete"));
+```
+
+Here `record` belongs to the site. HypnoTech installs no analytics provider, creates
+no analytics cookies and queues no tracking requests. `events.notify` calls a snapshot
+of the listeners in registration order, isolates exceptions and catches rejected promises.
+It does not wait for a network response before a redirect. Existing `events.trigger`
+commands keep their original arguments, timing and error handling.
+
+| Notification | Counting rule |
+| --- | --- |
+| `page:viewed` | After the initial page script, then after each winning partial update has applied its head, content, script and legacy `page-loaded` handlers. |
+| `product:viewed` | Immediately after the page view if `#content` contains an element with `data-hypnotech-product`. Mark the detail article only. Selecting an option in place leaves the view count unchanged. |
+| `cart:itemAdded`, `cart:itemRemoved` | Once per shopper action after the changed quantity is written and read back, before `cart:updated`. Includes direct `cart:addItem`, quantity controls, line removal, unavailable-item removal and manual clear. Repricing, promotional refreshes, unchanged writes and `cart:clear` receipt cleanup are silent. |
+| `checkout:started` | Once per checkout view model when a quote for the current basket first has items and no unavailable lines. Country, delivery and discount changes do not restart it. |
+| `checkout:paymentStarted` | Each successful Stripe mount or PayPal handoff. Going back to delivery and reopening payment counts another attempt. |
+| `checkout:paymentFailed` | A rejected submission, HTTP payment error or Stripe setup failure. Local validation, aborted requests, status zero and leaving are excluded. A rejection can mean a stale price. Private declines inside a provider iframe are outside this signal. |
+| `checkout:cancelled` | A verified return for an order stored as cancelled. This can include expiration. It does not establish the buyer’s intent. |
+| `checkout:completed` | A verified paid return as described below. A webhook by itself produces no browser event. |
+
+A reload creates a fresh document and can count another page view and checkout start.
+Restoring the existing document from the back-forward cache adds neither. A new winning
+history navigation counts normally. Estimate abandonment from missing later steps within
+the site's funnel window. Closing a tab or editing delivery never signals cancellation.
+
+### Return pages
+
+Place `<hypnotech-checkout-event />` in the `Scripts` section after the shared bundles
+on full-document StripeReturn, Complete and Cancelled views. Keep receipt and basket
+logic independent of the helper. It emits at most one fixed notification script per
+request, after the document's page view, using the built-in checkout service.
+
+- Stripe requires the protected pending session to match a stored COMPLETE or SHIPPED
+  order. The server switches the existing cookie to receipt access only. Pending,
+  retry and public status responses stay silent. A later confirmed return can count.
+  Sequential refreshes remain silent across servers sharing data protection keys and
+  order storage. Simultaneous requests with the original cookie or a replay can duplicate
+  an event. There is no timer or process-local deduplication cache.
+- PayPal requires a completed sale and the request that first completes the stored
+  order. A repeated execution or lookup of an existing receipt cannot count again.
+  For cancellation the helper checks the protected payment in TempData against the
+  cancelled order, then consumes it. A URL alone is insufficient.
+
+Browser counts are estimates. A customer can leave before returning or block scripts.
+Keep revenue reconciliation, emails and fulfilment on the server. When adopting these
+events, preserve existing provider names and remove equivalent observers in the same
+deployment. Check the provider's automatic URL and referrer collection separately.
+Never forward checkout fields, identifiers, raw URLs or command arguments. For a
+local example see [Lantern House](../examples/README.md#inspect-browser-events-locally).
+
 ## Code that survives content replacement
 
 Direct listeners attached to elements inside `#content` disappear when the router
@@ -335,8 +476,9 @@ delegation so buttons on newly rendered Media pages can open it.
 
 ## Failure and accessibility behavior
 
-If a partial request cannot reach the server or returns an unexpected failure, the
-router falls back to normal navigation. Preserve real `href` values so that fallback,
+The router ignores superseded responses and failures, follows same-origin redirects
+with history replacement and can render valid 404 and 500 partials. A network failure
+or an unusable reply triggers a full navigation. Preserve real `href` values so that fallback,
 open-in-new-tab, crawlers and keyboard navigation all work.
 
 Host UI is still responsible for accessible controls: use actual buttons for actions,
@@ -347,8 +489,8 @@ control.
 ## Verification checklist
 
 1. Request a route normally and confirm a complete HTML document is returned.
-2. Request it with `X-Partial-Request` and confirm JSON contains only the page fragment
-   plus title, description, canonical URL and optional script.
+2. Request it with `X-Partial-Request` and verify the five fields plus `metadata` when
+   enabled. Compare the managed head with a direct load with JavaScript disabled.
 3. Use a `data-navigo` link and confirm the URL, history, title and metadata update.
 4. Use Back and Forward and confirm the expected page renders.
 5. Start audio, navigate between several pages and confirm playback does not restart.

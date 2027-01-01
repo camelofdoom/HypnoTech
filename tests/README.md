@@ -42,7 +42,9 @@ fixture disposal.
 
 ## Public example integration suite
 
-The demo suite starts a pinned MongoDB 8.0 container, launches the real admin host,
+The demo suite uses MongoDB 8.0 by default. Set `DEMO_MONGO_VERSION=9` to run the same demo integration checks against the pinned MongoDB 9.0 image, including legacy article reads and SEO edits.
+
+The suite starts the selected container, launches the real admin host,
 seeds an isolated database, and checks representative CMS, navigation, Media, and
 Ecommerce data. It also verifies that the documented admin password is stored only as
 a bcrypt hash and that real payment routes remain blocked while pricing routes stay

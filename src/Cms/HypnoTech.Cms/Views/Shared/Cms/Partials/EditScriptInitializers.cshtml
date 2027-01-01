@@ -47,7 +47,7 @@
     {
         var instance = ((dynamic) list);
         <text>
-            var @instance?.ViewModelName = new ListInputViewModel("@instance.ListName", @Html.Raw(Json.Serialize(instance?.Value)), @Html.Raw(Json.Serialize(instance?.ObjectTemplate)), "@instance?.Template", "@instance?.NameColumnField", "@instance?.SingularObjectName", @Html.Raw(Json.Serialize(instance?.Validation)), @Html.Raw(Json.Serialize(instance?.Ordered)), "@instance?.OrderPropertyJs");
+            var @instance?.ViewModelName = new ListInputViewModel("@instance.ListName", @Html.Raw(Json.Serialize(instance?.EditorItems)), @Html.Raw(Json.Serialize(instance?.EditorTemplateItem)), "@instance?.Template", "@instance?.NameColumnField", "@instance?.SingularObjectName", @Html.Raw(Json.Serialize(instance?.Validation)), @Html.Raw(Json.Serialize(instance?.Ordered)), "@instance?.OrderPropertyJs");
             ko.applyBindings(@(instance?.ViewModelName), document.getElementById("@(instance?.Anchor)"));
         </text>
     }

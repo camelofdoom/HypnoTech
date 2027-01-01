@@ -18,6 +18,71 @@ public sealed class AdminContentTests : DemoPageTest
     }
 
     [Fact]
+    public Task Variant_edits_reprice_the_linked_product_and_stale_baskets_can_recover() =>
+        RunJourneyAsync(nameof(Variant_edits_reprice_the_linked_product_and_stale_baskets_can_recover), async page =>
+        {
+            await LoginAsync(page);
+            var list = $"{Fixture.AdminUrl}/Cms/Merch";
+            await page.GotoAsync(list);
+            await RowFor(page, "Listening room field notes").Locator("a:has(.fa-pen)").ClickAsync();
+            await Assertions.Expect(page.Locator("select[name=Availability]")).ToHaveValueAsync("");
+
+            async Task EditAsync(string price, string availability)
+            {
+                await page.GotoAsync(list);
+                await RowFor(page, "Lantern House risograph").Locator("a:has(.fa-pen)").ClickAsync();
+                await Assertions.Expect(page.Locator("select[name=Availability]")).ToHaveValueAsync("InStock");
+                await RowFor(page, "Indigo").GetByRole(AriaRole.Button, new() { Name = "Edit" }).ClickAsync();
+                var dialog = page.GetByRole(AriaRole.Dialog);
+                await Assertions.Expect(page.GetByLabel("Barcode")).ToBeVisibleAsync();
+                await Assertions.Expect(page.Locator("input[name=Brand], input[name$='.Sku'], input[name$='.ImagePath']")).ToHaveCountAsync(0);
+                await Assertions.Expect(dialog.GetByLabel("SKU")).ToHaveCountAsync(0);
+                await Assertions.Expect(dialog.GetByLabel("Colour")).ToHaveValueAsync("Indigo");
+                await dialog.GetByLabel("Price override (GBP)").FillAsync(price);
+                await dialog.GetByLabel("Sold out").SetCheckedAsync(availability == "SoldOut");
+                await dialog.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+                await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes", Exact = true }).ClickAsync();
+                await Assertions.Expect(page).ToHaveURLAsync(list);
+            }
+
+            var shop = await page.Context.NewPageAsync();
+            const string id = "64b710000000000000000002";
+            var url = $"{Fixture.WebsiteUrl}/shop/lantern-house-risograph?option={id}";
+            try
+            {
+                await EditAsync("16.25", "");
+                await shop.GotoAsync(url);
+                await Assertions.Expect(shop.GetByLabel("Choose an option")).ToHaveValueAsync(id);
+                await Assertions.Expect(shop.Locator("[data-product-image]")).ToHaveAttributeAsync("src", "/Images/Demo/artwork-indigo.svg");
+                await Assertions.Expect(shop.Locator("[data-option-price]:visible")).ToContainTextAsync("£16.25");
+                var add = shop.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true });
+                await add.ClickAsync();
+                await Assertions.Expect(shop.GetByTestId("persistent-basket")).ToContainTextAsync("£16.25");
+                await EditAsync("16.25", "SoldOut");
+                await shop.GotoAsync(url);
+                await Assertions.Expect(add).ToBeDisabledAsync();
+                await Assertions.Expect(shop.Locator("[data-option-price]:visible")).ToHaveTextAsync("Sold out");
+                await shop.GetByLabel("Choose an option").SelectOptionAsync(new SelectOptionValue { Label = "Amber" });
+                await Assertions.Expect(add).ToBeEnabledAsync();
+                await add.ClickAsync();
+                await shop.GotoAsync($"{Fixture.WebsiteUrl}/Checkout");
+                var checkout = shop.GetByTestId("checkout-page");
+                await Assertions.Expect(checkout.GetByText("Remove unavailable items")).ToBeVisibleAsync();
+                Assert.Equal(["page:viewed"], await shop.EvaluateAsync<string[]>("demoEvents"));
+                await checkout.GetByText("Remove unavailable items").ClickAsync();
+                await shop.WaitForFunctionAsync("() => demoEvents.includes('checkout:started')");
+                Assert.Equal(["page:viewed", "cart:itemRemoved", "checkout:started"], await shop.EvaluateAsync<string[]>("demoEvents"));
+                await Assertions.Expect(checkout.GetByText("Remove unavailable items")).ToBeHiddenAsync();
+                await Assertions.Expect(checkout).ToContainTextAsync("Lantern House risograph (Amber)");
+            }
+            finally
+            {
+                await EditAsync("", "");
+                await shop.CloseAsync();
+            }
+        });
+
+    [Fact]
     public Task Dynamic_CMS_item_can_be_validated_created_uploaded_edited_searched_duplicated_and_removed() =>
         RunJourneyAsync(
             nameof(Dynamic_CMS_item_can_be_validated_created_uploaded_edited_searched_duplicated_and_removed),
@@ -65,7 +130,25 @@ public sealed class AdminContentTests : DemoPageTest
                 var row = RowFor(page, originalTitle);
                 await Assertions.Expect(row).ToBeVisibleAsync();
                 await row.Locator("a:has(.fa-pen)").ClickAsync();
+                var editor = page.Locator("[data-seo-editor]");
+                await Assertions.Expect(editor.Locator("#seo-title")).ToBeHiddenAsync();
+                await editor.Locator("summary").First.ClickAsync();
+                await Assertions.Expect(editor.Locator("[data-preview-title]")).ToHaveTextAsync(originalTitle + " - Lantern House");
                 await page.GetByLabel("Title", new() { Exact = true }).FillAsync(editedTitle);
+                await page.GetByLabel("Search title").FillAsync("After hours");
+                await page.GetByLabel("Search description").FillAsync("Doors &amp; music");
+                await editor.GetByText("Update preview").ClickAsync();
+                await Assertions.Expect(editor.Locator("[data-preview-title]")).ToHaveTextAsync("After hours - Lantern House");
+                await Assertions.Expect(editor.Locator("[data-preview-description]")).ToHaveTextAsync("Doors & music");
+                await Assertions.Expect(editor.Locator("[data-preview-count]")).ToHaveTextAsync("27");
+                await editor.GetByText("Image descriptions and sharing").ClickAsync();
+                await editor.Locator("#image-alt").FillAsync("Blue and orange lights");
+                await editor.Locator("#image-caption").FillAsync("On the stage");
+                await using (var original = await page.Context.NewPageAsync())
+                {
+                    await original.GotoAsync($"{Fixture.WebsiteUrl}/articles/playwright-story-{suffix}");
+                    await Assertions.Expect(original).ToHaveTitleAsync(originalTitle + " - Lantern House");
+                }
                 await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes", Exact = true }).ClickAsync();
                 await Assertions.Expect(page).ToHaveURLAsync($"{Fixture.AdminUrl}/Cms/Articles");
                 await Assertions.Expect(page.GetByRole(AriaRole.Alert))
@@ -77,6 +160,30 @@ public sealed class AdminContentTests : DemoPageTest
                 await Assertions.Expect(publicArticle.Locator("img")).ToHaveAttributeAsync("src", new System.Text.RegularExpressions.Regex("DemoArticles"));
                 await publicArticle.GetByRole(AriaRole.Link, new() { Name = editedTitle, Exact = true }).ClickAsync();
                 await Assertions.Expect(page.GetByTestId("article-detail")).ToContainTextAsync(editedTitle);
+                Assert.EndsWith($"/articles/playwright-story-{suffix}", page.Url);
+                await Assertions.Expect(page).ToHaveTitleAsync("After hours - Lantern House");
+                await Assertions.Expect(page.Locator("meta[name=Description]")).ToHaveAttributeAsync("content", "Doors & music");
+                await Assertions.Expect(page.Locator("meta[property='og:image:width']")).ToHaveAttributeAsync("content", "1");
+                await Assertions.Expect(page.Locator("img.feature-image")).ToHaveAttributeAsync("alt", "Blue and orange lights");
+                await Assertions.Expect(page.GetByText("On the stage")).ToBeVisibleAsync();
+                await page.ReloadAsync();
+                await Assertions.Expect(page).ToHaveTitleAsync("After hours - Lantern House");
+                await page.GotoAsync($"{Fixture.AdminUrl}/Cms/Articles");
+                await SearchAsync(page, searchTerm);
+                await RowFor(page, editedTitle).Locator("a:has(.fa-pen)").ClickAsync();
+                await editor.Locator("summary").First.ClickAsync();
+                await page.GetByLabel("Search title").ClearAsync();
+                await page.GetByLabel("Search description").ClearAsync();
+                await editor.GetByText("Advanced URL and search settings").ClickAsync();
+                await editor.Locator("#seo-slug").FillAsync("inside-the-listening-room");
+                await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes" }).ClickAsync();
+                await Assertions.Expect(editor.Locator("[data-preview-error]")).ToContainTextAsync("already");
+                await editor.Locator("#seo-slug").FillAsync("after-hours-" + suffix);
+                await page.GetByRole(AriaRole.Button, new() { Name = "Save Changes" }).ClickAsync();
+                await Assertions.Expect(page).ToHaveURLAsync($"{Fixture.AdminUrl}/Cms/Articles");
+                await page.GotoAsync($"{Fixture.WebsiteUrl}/articles/playwright-story-{suffix}");
+                await Assertions.Expect(page).ToHaveURLAsync($"{Fixture.WebsiteUrl}/articles/after-hours-{suffix}");
+                await Assertions.Expect(page).ToHaveTitleAsync(editedTitle + " - Lantern House");
 
                 await page.GotoAsync($"{Fixture.AdminUrl}/Cms/Articles");
                 await SearchAsync(page, searchTerm);

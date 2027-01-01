@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
@@ -9,6 +10,7 @@ using System.Threading.Tasks;
 namespace HypnoTech.Ecommerce.Frontend.Controllers
 {
     // Checkout is an intentional full-document boundary and must not inherit SpaController.
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public class CheckoutController : Controller
     {
         private readonly ICheckoutService _checkoutService;
@@ -18,7 +20,6 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             _checkoutService = checkoutService;
         }
 
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> Index()
         {
             return View(await _checkoutService.GetCheckoutAsync(TempData["StripeRetry"] as string, HttpContext.RequestAborted));
@@ -52,7 +53,6 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [SkipStatusCodePages]
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> PayWithStripe(CheckoutSummary summary, PostageAddress address)
         {
             return Ok(await _checkoutService.PayWithStripeAsync(summary, address, HttpContext.RequestAborted));
@@ -72,7 +72,6 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
 
         [HttpGet]
         [SkipStatusCodePages]
-        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> StripeReturn([FromQuery(Name = "session_id")] string sessionId)
         {
             var result = await _checkoutService.GetStripeReturnAsync(sessionId, HttpContext.RequestAborted);
@@ -83,6 +82,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             }
             // Existing host views use the status string as their model.
             ViewData[nameof(Order)] = result.Order;
+            if (result.Outcome != null)
+            {
+                HttpContext.Items[typeof(CheckoutOutcome)] = result.Outcome;
+            }
             return result.Status == null ? NotFound() : View(model: result.Status);
         }
 
@@ -100,6 +103,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
                 payerId,
                 HttpContext.RequestAborted);
 
+            if (result is { SaleCompleted: true, OrderCompleted: true, Order.Status: "COMPLETE" or "SHIPPED" })
+            {
+                HttpContext.Items[typeof(CheckoutOutcome)] = CheckoutOutcome.Completed;
+            }
             return View(result);
         }
 
@@ -110,6 +117,10 @@ namespace HypnoTech.Ecommerce.Frontend.Controllers
             if (!string.IsNullOrEmpty(paymentId))
             {
                 await _checkoutService.CancelAsync(paymentId, HttpContext.RequestAborted);
+                if (!paymentId.StartsWith("cs_", StringComparison.Ordinal))
+                {
+                    HttpContext.Items[typeof(CheckoutOutcome)] = new CheckoutOutcome(false, paymentId);
+                }
             }
 
             return View();

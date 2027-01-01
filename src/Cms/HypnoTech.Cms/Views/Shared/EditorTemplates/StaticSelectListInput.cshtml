@@ -1,9 +1,20 @@
 @model HypnoTech.Cms.Forms.Controls.StaticSelectListInputFormControl
 @using HypnoTech.Cms.Extensions
 <label for="@Model.Id">@Model.Label</label>
-<select id="@Model.Id" name="@Model.Name" class="form-control">
-    @foreach (var item in Model.Values)
-    {
-        @Html.Raw(Html.OptionFor(item.Value, item.Text, item.Selected))
-    }
-</select>
+@if (Model.IsCheckbox)
+{
+    <label class="switch">
+        <input type="checkbox" id="@Model.Id" name="@Model.Name" value="@Model.Values[1].Value" checked="@Model.Values[1].Selected" />
+        <span class="slider"></span>
+        <input type="hidden" name="@Model.Name" value="@Model.Values[0].Value" />
+    </label>
+}
+else
+{
+    <select id="@Model.Id" name="@Model.Name" class="form-control">
+        @foreach (var item in Model.Values)
+        {
+            @Html.Raw(Html.OptionFor(item.Value, item.Text, item.Selected))
+        }
+    </select>
+}

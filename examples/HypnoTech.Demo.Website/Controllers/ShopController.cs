@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Threading.Tasks;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Frontend.Attributes;
@@ -23,6 +24,19 @@ public sealed class ShopController : SpaController
     public async Task<IActionResult> Details(string slug)
     {
         var item = await _merch.GetMerchItemAsync(slug, HttpContext.RequestAborted);
-        return item == null ? NotFound() : AjaxPartialView(item);
+        if (item == null)
+        {
+            return NotFound();
+        }
+        if (Request.Query.TryGetValue("option", out var option))
+        {
+            if (option.Count != 1 || string.IsNullOrWhiteSpace(option[0]) ||
+                item.Options?.Any(value => value.Id == option[0]) != true)
+            {
+                return NotFound();
+            }
+            ViewData["SelectedOptionId"] = option[0];
+        }
+        return AjaxPartialView(item);
     }
 }

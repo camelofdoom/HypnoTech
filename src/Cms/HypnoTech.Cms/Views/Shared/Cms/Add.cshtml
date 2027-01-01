@@ -34,6 +34,10 @@
             </div>
 
         }
+        @if (Model.Seo != null)
+        {
+            <partial name="Cms/Partials/SeoEditor" model="@Model.Seo" />
+        }
         <hr />
         <a href="@Model.BackUrl" class="btn btn-secondary">Cancel</a>
         <button type="submit" class="btn btn-dark">Save Changes</button>

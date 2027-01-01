@@ -273,7 +273,7 @@ public sealed class PayPalServiceTests
                       "id":"PAY-SYNTHETIC",
                       "state":"approved",
                       "payer":{"payer_info":{"email":"buyer@example.test"}},
-                      "transactions":[{"related_resources":[{"sale":{"id":"SALE-SYNTHETIC"}}]}]
+                      "transactions":[{"related_resources":[{"sale":{"id":"SALE-SYNTHETIC","state":"completed"}}]}]
                     }
                     """,
                     context.RequestAborted);

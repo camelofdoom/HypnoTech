@@ -20,7 +20,9 @@ namespace HypnoTech.Ecommerce.Models.Basket
         // Postage still uses every physical unit in the original basket order.
         public IEnumerable<MerchItem> Merchandise => _units.Select(unit => unit.Product);
 
-        public bool HasUnavailableItems { get; }
+        private readonly List<BasketItemSummary> _unavailable = [];
+
+        public bool HasUnavailableItems => _unavailable.Count > 0;
 
         public BasketPricing(BasketSummary summary, IEnumerable<MerchItem> catalogue)
         {
@@ -31,11 +33,9 @@ namespace HypnoTech.Ecommerce.Models.Basket
             {
                 if (string.IsNullOrEmpty(requested?.MerchId) ||
                     !_products.TryGetValue(requested.MerchId, out var product) ||
-                    (product.Options?.Count > 0
-                        ? !product.Options.Any(option => option.Id == requested.OptionId)
-                        : !string.IsNullOrEmpty(requested.OptionId)))
+                    MerchSelection.Resolve(product, requested.OptionId)?.CanBuy != true)
                 {
-                    HasUnavailableItems = true;
+                    _unavailable.Add(requested);
                     continue;
                 }
 
@@ -161,7 +161,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
 
         private BasketDetails BuildBasket()
         {
-            var basket = new BasketDetails();
+            var basket = new BasketDetails { UnavailableItems = [.. _unavailable] };
             foreach (var unit in _units)
             {
                 basket.AddItem(unit.Summary, unit.Product);
@@ -193,7 +193,7 @@ namespace HypnoTech.Ecommerce.Models.Basket
                 foreach (var optionId in (product.Options ?? []).Select(option => option.Id).DefaultIfEmpty())
                 {
                     var matches = offers.Where(p => p.RewardProducts.Any(s => s.Matches(product, optionId))).ToArray();
-                    if (matches.Length == 0)
+                    if (matches.Length == 0 || MerchSelection.Resolve(product, optionId)?.CanBuy != true)
                     {
                         continue;
                     }

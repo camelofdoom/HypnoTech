@@ -1,3 +1,5 @@
+using System.Text.Json;
+using HypnoTech.Common.Search;
 using HypnoTech.Common.Dal.EntityFrameworkCore;
 using HypnoTech.Demo.Models;
 using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
@@ -17,8 +19,12 @@ public abstract class DemoWebsiteDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.AddHypnoTechCommonModel();
+        modelBuilder.AddHypnoTechPublicRoutes();
         modelBuilder.AddHypnoTechEcommerceModel();
         modelBuilder.AddHypnoTechMediaModel();
+        modelBuilder.Entity<Article>().Property(article => article.Seo)
+            .HasConversion(value => JsonSerializer.Serialize(value, JsonSerializerOptions.Default),
+                json => JsonSerializer.Deserialize<SeoFields>(json, JsonSerializerOptions.Default));
 
         modelBuilder.Entity<Article>(entity =>
         {

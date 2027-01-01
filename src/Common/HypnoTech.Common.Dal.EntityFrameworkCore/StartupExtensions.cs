@@ -16,6 +16,7 @@ namespace HypnoTech.Common.Dal.EntityFrameworkCore
             ModelRegistry.Register(typeof(Config), "config", "Config");
             ModelRegistry.Register(typeof(EmailTemplate), "emailtemplates", "Email Templates");
 
+            services.TryAddTransient<IPublicRouteRepository, PublicRouteRepository>();
             services.TryAddTransient<INavBarRepository, NavBarRepository>();
             services.TryAddTransient<INavBarAdminRepository, NavBarAdminRepository>();
             services.TryAddTransient<IUserRepository, UserRepository>();

@@ -7,6 +7,8 @@ namespace HypnoTech.Ecommerce.Models.Basket
     {
         public List<BasketItemDetails> Items { get; set; }
 
+        public List<BasketItemSummary> UnavailableItems { get; set; } = [];
+
         public decimal OriginalSubTotal => Items.Sum(item => item.OriginalUnitPrice * item.Quantity);
 
         public decimal Discount => Items.Sum(item => item.Discount);

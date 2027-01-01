@@ -23,9 +23,12 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
         public Task<PostageProfile> GetProfileAsync(string name, CancellationToken cancellationToken = default) =>
             GetOneAsync<PostageProfile>(new BsonDocument("name", name), cancellationToken);
 
+        public async Task<List<PostageProfile>> GetRatesAsync(CancellationToken cancellationToken = default) =>
+            (await GetAllAsync<PostageProfile>(cancellationToken: cancellationToken)).ToList();
+
         public async Task<List<PostageProfile>> GetProfilesAsync(CancellationToken cancellationToken = default)
         {
-            var profiles = await GetAllAsync<PostageProfile>(cancellationToken: cancellationToken);
+            var profiles = await GetRatesAsync(cancellationToken);
             var merch = await _merchRepository.GetMerchFlattenedAsync(cancellationToken);
 
             foreach (var profile in profiles)
@@ -36,7 +39,7 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
                     StringComparison.InvariantCultureIgnoreCase));
             }
 
-            return profiles.ToList();
+            return profiles;
         }
 
         public async Task AddProfileAsync(PostageProfile profile, CancellationToken cancellationToken = default)

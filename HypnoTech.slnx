@@ -22,6 +22,7 @@
     <Project Path="src/Ecommerce/HypnoTech.Ecommerce.Dal.MongoDb/HypnoTech.Ecommerce.Dal.MongoDb.csproj" />
     <Project Path="src/Ecommerce/HypnoTech.Ecommerce.Dal/HypnoTech.Ecommerce.Dal.csproj" />
     <Project Path="src/Ecommerce/HypnoTech.Ecommerce.Frontend/HypnoTech.Ecommerce.Frontend.csproj" />
+    <Project Path="src/Ecommerce/HypnoTech.Ecommerce.GoogleListings/HypnoTech.Ecommerce.GoogleListings.csproj" />
     <Project Path="src/Ecommerce/HypnoTech.Ecommerce.Models/HypnoTech.Ecommerce.Models.csproj" />
     <Project Path="src/Ecommerce/HypnoTech.Ecommerce/HypnoTech.Ecommerce.csproj" />
   </Folder>

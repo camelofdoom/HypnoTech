@@ -47,6 +47,40 @@ public sealed class BasketPricingTests
     };
 
     [Fact]
+    public void Variant_identity_survives_edits_and_listing_does_not_control_purchasing()
+    {
+        var products = Catalogue();
+        var item = products[1];
+        item.Options = [new() { Id = "yellow", Price = "9.25", MerchantListing = "Exclude" },
+            new() { Id = "red", Availability = "SoldOut" }];
+        item.Sku = "parent";
+        item.MerchantListing = "Include";
+        item.Availability = "InStock";
+        var selection = MerchSelection.Resolve(item, "yellow");
+        Assert.Null(selection.Sku);
+        Assert.False(selection.Listed);
+        Assert.True(selection.CanBuy);
+        item.Options.Reverse();
+        item.Slug = "different";
+        item.Name = "Different";
+        item.Price = "15.00";
+        Assert.Equal(selection.MerchantId, MerchSelection.Resolve(item, "yellow").MerchantId);
+        var basket = Basket("ep", "ep");
+        basket.Items[0].OptionId = "yellow";
+        basket.Items[1].OptionId = "red";
+        var priced = new BasketPricing(basket, products).Calculate();
+        Assert.Equal(9.25m, priced.SubTotal);
+        Assert.Equal("red", Assert.Single(priced.UnavailableItems).OptionId);
+        item.Availability = "invalid";
+        Assert.Null(MerchSelection.Resolve(item, "yellow").Available);
+        Assert.False(MerchSelection.Resolve(item, "yellow").CanBuy);
+        item.Availability = "SoldOut";
+        Assert.Empty(new BasketPricing(basket, products).Calculate().Items);
+        var suggestions = new BasketPricing(Basket("album"), products) { RewardChoiceLimit = 3 };
+        Assert.DoesNotContain(suggestions.Calculate([Discovery()], Now).RewardChoices, r => r.Summary.MerchId == "ep");
+    }
+
+    [Fact]
     public void Free_uk_delivery_uses_the_discounted_goods_total_and_reserves_only_real_savings()
     {
         var pricing = new BasketPricing(Basket("album", "ep", "live"), Catalogue());
@@ -588,6 +622,26 @@ public sealed class BasketPricingTests
         Assert.Equal(0m, pricing.Calculate([sale], Now.AddDays(1)).Discount);
         sale.Enabled = false;
         Assert.Equal(0m, pricing.Calculate([sale], Now).Discount);
+    }
+
+    [Fact]
+    public void Legacy_options_use_the_parent_price_and_keep_their_id_when_reordered()
+    {
+        var product = Catalogue()[0];
+        product.Options = [new() { Id = "one", Name = "First" }, new() { Id = "two", Name = "Second" }];
+        var summary = Basket(product.Id);
+        summary.Items[0].OptionId = "one";
+        product.Options.Reverse();
+
+        var pricing = new BasketPricing(summary, [product]);
+        var line = Assert.Single(pricing.Calculate().Items);
+        Assert.False(pricing.HasUnavailableItems);
+        Assert.Equal(12m, line.UnitPrice);
+        Assert.Equal("one", line.Summary.OptionId);
+        Assert.Equal("Album (First)", line.DisplayName);
+
+        summary.Items[0].OptionId = null;
+        Assert.True(new BasketPricing(summary, [product]).HasUnavailableItems);
     }
 
     [Fact]

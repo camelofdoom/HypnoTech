@@ -170,6 +170,28 @@ The initial Phase 4 preview used the database name `hypnotech_demo`. The correct
 example uses `hypnotech_demo_lantern`, so an existing named volume receives the revised
 seed without deleting the earlier preview database. The full reset below removes both.
 
+## Preview an article in search
+
+In the admin, open **Articles**, edit a story and expand **Search and sharing**. Leave the section closed to use the ordinary article fields. The Artists editor has no extra section.
+
+1. Try a shorter search title and click **Update preview**. The example counts the site name when it fits. The preview leaves the published page untouched.
+2. Save and open the public story. The browser title changes and the article heading stays the same. Clear the custom title and save to restore the automatic one.
+3. Try the image descriptions and sharing options. For a URL change, enter just the new last part under **Advanced URL and search settings**. Existing URLs and redirects are reserved.
+
+See the [editor configuration and storage notes](../docs/seo-and-discoverability-plan.md#5-give-editors-optional-controls-and-diagnostics) before enabling this on another content type.
+
+## Preview Google listings locally
+
+The website keeps page offers and the XML feed off by default. After starting the seeded admin, run the website with either or both settings.
+
+```bash
+dotnet run --project examples/HypnoTech.Demo.Website -- --GoogleListings:PublishMarkup=true --GoogleListings:FeedPath=/merchant.xml
+```
+
+On the [canonical demo origin](http://localhost:5100), open the [XML feed](http://localhost:5100/merchant.xml). Follow a print’s `g:link` to check the selected option, image and price against the `ProductGroup` in the page source. Other origins receive a 404 for the feed. Restart without the switches to disable the preview.
+
+The catalogue is fictional. Keep it local. See the [Google listings setup and review](../docs/seo-and-discoverability-plan.md#4-generate-merchant-markup-and-feeds-from-one-offer) for host configuration and comparison with historical IDs.
+
 ## Postage profiles
 
 Open [Settings → Postage profiles](http://localhost:5101/Settings/PostageProfiles)
@@ -341,6 +363,19 @@ The calculation-only preview stops before payment. The local integration
 tests exercise reservations using synthetic payment responses. Closing a
 browser leaves an open payment pending. PayPal orders abandoned without a
 return or cancellation stay reserved until their outcome is resolved.
+
+## Inspect browser events locally
+
+Start the demo with `Demo__RecordEvents=true ./examples/run-demo.sh`. Open the shop,
+follow the risograph link and add it to the basket. Inspect `window.demoEvents` in
+the browser console. Expect two `page:viewed` entries, then `product:viewed` and
+`cart:itemAdded`. Opening checkout starts a new document with a new list. A valid
+basket adds `checkout:started`, even with payments disabled.
+
+The [recorder](HypnoTech.Demo.Website.Frontend/js/site.js) is off by default. It
+stores only names in the current document and sends nothing. See the
+[event reference](../docs/frontend-integration.md#optional-browser-events) for retries,
+verified returns and the limits of abandonment estimates.
 
 ## Payment settings
 

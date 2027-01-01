@@ -7,10 +7,15 @@
     "Category": "Shop",
     "SubCategory": "Prints",
     "Price": "14.00",
+    "Availability": "InStock",
+    "MerchantListing": "Include",
+    "Brand": "Lantern House",
+    "Condition": "New",
+    "Size": "A3",
     "PostageProfile": "Small parcel",
     "Options": [
-      { "Id": "64b710000000000000000001", "Name": "Amber" },
-      { "Id": "64b710000000000000000002", "Name": "Indigo" }
+      { "Id": "64b710000000000000000001", "Name": "Amber", "Colour": "Amber", "Sku": "LH-AMBER" },
+      { "Id": "64b710000000000000000002", "Name": "Indigo", "Colour": "Indigo", "Sku": "LH-INDIGO", "ImagePath": "/Images/Demo/artwork-indigo.svg" }
     ],
     "Slug": "lantern-house-risograph"
   },

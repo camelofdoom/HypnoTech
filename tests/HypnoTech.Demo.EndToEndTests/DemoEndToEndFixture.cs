@@ -12,7 +12,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
+using HypnoTech.Common.Dal.Repositories;
+using HypnoTech.Common.Dal.Routing;
+using HypnoTech.Demo.Website.Persistence;
+using HypnoTech.EntityFrameworkCore.PostgreSql;
+using HypnoTech.EntityFrameworkCore.SqlServer;
+using HypnoTech.MongoDb;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 using Testcontainers.MsSql;
 using Testcontainers.PostgreSql;
@@ -134,6 +141,45 @@ public sealed class DemoEndToEndFixture : IAsyncLifetime
         });
     }
 
+    private string SqlServerConnectionString => new SqlConnectionStringBuilder(_sqlServer.GetConnectionString())
+    {
+        InitialCatalog = _databaseName
+    }.ConnectionString;
+
+    internal async Task SeedProductRedirectAsync(string from, string to, CancellationToken token)
+    {
+        // WebKit can stall on a synthetic 302. Exercise the real discovery middleware instead.
+        var services = new ServiceCollection();
+        if (_mongoDb != null)
+        {
+            services.Configure<MongoOptions>(options =>
+            {
+                options.Server = _mongoDb.Hostname;
+                options.Port = _mongoDb.GetMappedPublicPort(MongoPort);
+                options.Database = _databaseName;
+            });
+            services.AddTransient<IPublicRouteRepository, HypnoTech.Common.Dal.MongoDb.Repositories.PublicRouteRepository>();
+        }
+        else
+        {
+            if (_postgreSql != null)
+                services.AddHypnoTechPostgreSql<PostgreSqlDemoWebsiteDbContext>(_postgreSql.GetConnectionString());
+            else
+                services.AddHypnoTechSqlServer<SqlServerDemoWebsiteDbContext>(SqlServerConnectionString);
+            services.AddTransient<IPublicRouteRepository, HypnoTech.Common.Dal.EntityFrameworkCore.PublicRouteRepository>();
+        }
+
+        await using var provider = services.BuildServiceProvider();
+        var routes = new PublicRoutes(provider.GetRequiredService<IPublicRouteRepository>());
+        await routes.UpdateAsync(new RouteScope("localhost", "/shop", "en"), (batch, _) =>
+        {
+            const string id = "64b700000000000000000001";
+            batch.Set(new(id, from, SlugMode.Manual));
+            batch.Set(new(id, to, SlugMode.Manual));
+            return Task.CompletedTask;
+        }, token);
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (Browser != null)
@@ -201,6 +247,7 @@ public sealed class DemoEndToEndFixture : IAsyncLifetime
         startInfo.Environment["ASPNETCORE_URLS"] = $"https://127.0.0.1:{port}";
         startInfo.Environment["ASPNETCORE_Kestrel__Certificates__Default__Path"] = _certificatePath;
         startInfo.Environment["ASPNETCORE_Kestrel__Certificates__Default__Password"] = _certificatePassword;
+        startInfo.Environment["Demo__RecordEvents"] = "true";
         startInfo.Environment["Demo__Provider"] = ProviderName;
         switch (ProviderName)
         {
@@ -215,18 +262,13 @@ public sealed class DemoEndToEndFixture : IAsyncLifetime
                     _postgreSql.GetConnectionString();
                 break;
             case "SqlServer":
-                var sqlServerConnection = new SqlConnectionStringBuilder(
-                    _sqlServer.GetConnectionString())
-                {
-                    InitialCatalog = _databaseName
-                };
-                startInfo.Environment["ConnectionStrings__SqlServer"] =
-                    sqlServerConnection.ConnectionString;
+                startInfo.Environment["ConnectionStrings__SqlServer"] = SqlServerConnectionString;
                 break;
         }
         startInfo.Environment["UploadPath"] = _uploadPath;
         startInfo.Environment["HostURL"] = name == "admin" ? AdminUrl : WebsiteUrl;
         startInfo.Environment["CanonicalUrl"] = WebsiteUrl;
+        startInfo.Environment["GoogleListings__PublishMarkup"] = "true";
         startInfo.Environment["Cms__AdminUrl"] = AdminUrl;
 
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };

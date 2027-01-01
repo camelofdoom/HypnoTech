@@ -18,6 +18,9 @@ namespace HypnoTech.Ecommerce.Frontend.Models
 
         public Order Order { get; set; }
 
+        internal bool SaleCompleted { get; set; }
+        internal bool OrderCompleted { get; set; }
+
         public PaymentCompletion ToPaymentCompletion()
         {
             return new PaymentCompletion

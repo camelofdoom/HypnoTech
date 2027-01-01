@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using HypnoTech.Cms.Services.Interfaces;
 using HypnoTech.Demo.Admin;
 using HypnoTech.Demo.Models;
 using HypnoTech.Demo.Website.Services;
@@ -92,6 +93,29 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: cancellationToken));
             Assert.Equal(2, await database.GetCollection<BsonDocument>("demoEvents")
                 .CountDocumentsAsync(FilterDefinition<BsonDocument>.Empty, cancellationToken: cancellationToken));
+            var legacyArticle = await database.GetCollection<BsonDocument>("demoArticles")
+                .Find(new BsonDocument("slug", "a-new-season-after-dark")).SingleAsync(cancellationToken);
+            Assert.False(legacyArticle.Contains("seo"));
+            using (var scope = host.Services.CreateScope())
+            {
+                var artists = scope.ServiceProvider.GetRequiredService<ICmsService<Artist>>();
+                var artistForm = await artists.BuildAddFormAsync(cancellationToken);
+                Assert.Null(artistForm.Seo);
+                Assert.Equal("/Cms/Artists/Add", artistForm.PostUrl);
+                Assert.Equal(["Name", "Discipline", "Biography", "ImagePath", "Website", "Featured"],
+                    artistForm.Controls.Select(field => field.Name));
+                var articles = scope.ServiceProvider.GetRequiredService<ICmsService<Article>>();
+                var articleForm = await articles.BuildEditFormAsync(legacyArticle["_id"].ToString(), cancellationToken);
+                Assert.Equal("A new season after dark - Lantern House", articleForm.Seo.Preview.Title);
+                Assert.Equal("/Cms/Articles/Edit", articleForm.PostUrl);
+                Assert.Equal(["Id", "Title", "Summary", "Body", "PublishedAt", "HeroImagePath", "Featured", "Slug"],
+                    articleForm.Controls.Select(field => field.Name));
+            }
+            var storedPrint = await database.GetCollection<BsonDocument>("merches")
+                .Find(new BsonDocument("slug", "lantern-house-risograph")).SingleAsync(cancellationToken);
+            Assert.Equal("64b700000000000000000001", storedPrint["_id"].AsObjectId.ToString());
+            Assert.Equal("14.00", storedPrint["price"].AsString);
+            Assert.Equal("64b710000000000000000002", storedPrint["options"][1]["_id"].AsObjectId.ToString());
             Assert.NotEmpty(await database.GetCollection<BsonDocument>("merches")
                 .Find(FilterDefinition<BsonDocument>.Empty).ToListAsync(cancellationToken));
             Assert.NotEmpty(await database.GetCollection<BsonDocument>("audiotracks")
@@ -115,6 +139,11 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                     $"--Mongo:Port={_mongo.Port}",
                     $"--Mongo:Database={databaseName}",
                     $"--UploadPath={uploadPath}",
+                    "--GoogleListings:PublishMarkup=true",
+                    "--GoogleListings:FeedPath=/merchant.xml",
+                    "--Discovery:PublishSitemap=true",
+                    "--Discovery:MaxUrls=3",
+                    "--Discovery:RobotsRules=User-agent: *",
                     "--urls=http://127.0.0.1:0"
                 ])
                 .ConfigureWebHost(webBuilder => webBuilder
@@ -123,10 +152,6 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .Build();
 
             await websiteHost.StartAsync(cancellationToken);
-            using (var scope = websiteHost.Services.CreateScope())
-            {
-                await CheckBasketAndCheckoutAsync(scope.ServiceProvider);
-            }
             var websiteAddress = websiteHost.Services.GetRequiredService<IServer>()
                 .Features.Get<IServerAddressesFeature>()
                 .Addresses.Single();
@@ -134,6 +159,32 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             {
                 BaseAddress = new Uri(websiteAddress.Replace("127.0.0.1", "localhost", StringComparison.Ordinal))
             };
+
+            using (var scope = websiteHost.Services.CreateScope())
+            {
+                await CatalogueQuoteChecks.VerifyAsync(scope.ServiceProvider, database, client, cancellationToken);
+            }
+            using (var scope = websiteHost.Services.CreateScope())
+            {
+                await CheckBasketAndCheckoutAsync(scope.ServiceProvider);
+            }
+
+            using var preview = await client.GetAsync("/shop/lantern-house-risograph?option=64b710000000000000000002", cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+            var previewHtml = await preview.Content.ReadAsStringAsync(cancellationToken);
+            Assert.Contains("application/ld+json", WebUtility.HtmlDecode(previewHtml));
+            Assert.DoesNotContain("schema.org/InStock", previewHtml);
+            using var invalidSelection = await client.GetAsync("/shop/lantern-house-risograph?option=unknown", cancellationToken);
+            Assert.Equal(HttpStatusCode.NotFound, invalidSelection.StatusCode);
+
+            // A preview origin must never advertise the configured public catalogue.
+            foreach (var path in new[] { "/sitemap.xml", "/robots.txt", "/articles/unknown", "/merchant.xml" })
+            {
+                using var missing = await client.GetAsync(path, cancellationToken);
+                Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+            }
+            using var existing = await client.GetAsync("/articles/a-new-season-after-dark", cancellationToken);
+            Assert.Equal(HttpStatusCode.OK, existing.StatusCode);
 
             using var fullResponse = await client.GetAsync("/Articles", cancellationToken);
             var fullHtml = await fullResponse.Content.ReadAsStringAsync(cancellationToken);
@@ -145,15 +196,25 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             Assert.Contains("/_content/HypnoTech.Frontend/js/", fullHtml, StringComparison.Ordinal);
             Assert.DoesNotContain("/_content/HypnoTech.Cms/js/", fullHtml, StringComparison.Ordinal);
 
+            Assert.Contains("X-Partial-Request", fullResponse.Headers.Vary);
+            Assert.Contains("<title data-hypnotech-meta=\"\">Stories - Lantern House</title>", fullHtml);
+
             using var partialRequest = new HttpRequestMessage(HttpMethod.Get, "/Articles");
             partialRequest.Headers.TryAddWithoutValidation("X-Partial-Request", "1");
             using var partialResponse = await client.SendAsync(partialRequest, cancellationToken);
             var partialJson = await partialResponse.Content.ReadAsStringAsync(cancellationToken);
             Assert.Equal(HttpStatusCode.OK, partialResponse.StatusCode);
             Assert.Equal("application/json", partialResponse.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("X-Partial-Request", partialResponse.Headers.Vary);
+            Assert.True(partialResponse.Headers.CacheControl?.NoStore);
             using (var document = JsonDocument.Parse(partialJson))
             {
                 var root = document.RootElement;
+                var metadata = root.GetProperty("metadata");
+                Assert.Equal("Stories - Lantern House", metadata.GetProperty("title").GetString());
+                Assert.Contains(metadata.GetProperty("description").GetString(), fullHtml);
+                Assert.Contains(metadata.GetProperty("canonicalUrl").GetString(), fullHtml);
+                Assert.Contains("\n", root.GetProperty("html").GetString());
                 Assert.Equal("Stories", root.GetProperty("title").GetString());
                 Assert.Contains("data-testid=\"articles-list\"", root.GetProperty("html").GetString());
                 Assert.DoesNotContain("<!doctype", root.GetProperty("html").GetString(), StringComparison.OrdinalIgnoreCase);
@@ -202,7 +263,59 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             Assert.Equal("text/html", checkoutResponse.Content.Headers.ContentType?.MediaType);
             Assert.Contains("<!doctype html>", checkoutHtml, StringComparison.OrdinalIgnoreCase);
 
+            Assert.True(checkoutResponse.Headers.CacheControl?.NoStore);
+            Assert.Contains("content=\"noindex\"", checkoutHtml);
+            Assert.DoesNotContain("rel=\"canonical\"", checkoutHtml);
+            Assert.DoesNotContain("og:", checkoutHtml);
+
+            foreach (var path in new[] { "/articles?page=2", "/articles?page=0", "/shop/lantern-house-risograph?option=missing", "/Error/500" })
+            {
+                var expected = path == "/Error/500" ? HttpStatusCode.InternalServerError : HttpStatusCode.NotFound;
+                using var direct = await client.GetAsync(path, cancellationToken);
+                Assert.Equal(expected, direct.StatusCode);
+                var html = await direct.Content.ReadAsStringAsync(cancellationToken);
+                Assert.Contains("content=\"noindex\"", html);
+                Assert.DoesNotContain("rel=\"canonical\"", html);
+                using var request = new HttpRequestMessage(HttpMethod.Get, path);
+                request.Headers.TryAddWithoutValidation("X-Partial-Request", "1");
+                using var response = await client.SendAsync(request, cancellationToken);
+                Assert.Equal(expected, response.StatusCode);
+                Assert.True(response.Headers.CacheControl?.NoStore);
+                using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+                var head = error.RootElement.GetProperty("metadata");
+                Assert.Equal("noindex", head.GetProperty("robots").GetString());
+                Assert.Null(head.GetProperty("canonicalUrl").GetString());
+                Assert.Empty(head.GetProperty("openGraph").EnumerateObject());
+                Assert.Empty(head.GetProperty("jsonLd").EnumerateArray());
+            }
+
+            await DiscoveryChecks.VerifyAsync(client.BaseAddress, websiteHost.Services, host.Services, cancellationToken);
             await websiteHost.StopAsync(cancellationToken);
+
+            using (var admin = host.Services.CreateScope())
+            {
+                var cms = admin.ServiceProvider.GetRequiredService<ICmsService<MerchItem>>();
+                var posted = await cms.GetByIdAsync("64b700000000000000000001", cancellationToken);
+                posted.Gtin = "00123";
+                posted.Brand = "forged";
+                posted.MerchantListing = null;
+                posted.Options.Reverse();
+                posted.Options[0].ImagePath = null;
+                posted.Options[0].Sku = "forged";
+                posted.Options[0].Price = "12.75";
+                posted.Options.Add(new() { Name = "New", Sku = "forged" });
+                await cms.EditAsync(posted, [], [], [], cancellationToken);
+
+                var saved = await cms.GetByIdAsync(posted.Id, cancellationToken);
+                Assert.Equal("00123", saved.Gtin);
+                Assert.Equal("Lantern House", saved.Brand);
+                Assert.Equal("Include", saved.MerchantListing);
+                Assert.Equal("LH-INDIGO", saved.Options[0].Sku);
+                Assert.EndsWith("artwork-indigo.svg", saved.Options[0].ImagePath);
+                Assert.Equal("12.75", saved.Options[0].Price);
+                Assert.Equal("LH-AMBER", saved.Options[1].Sku);
+                Assert.Null(saved.Options[2].Sku);
+            }
 
             await database.Client.DropDatabaseAsync(databaseName, cancellationToken);
         }

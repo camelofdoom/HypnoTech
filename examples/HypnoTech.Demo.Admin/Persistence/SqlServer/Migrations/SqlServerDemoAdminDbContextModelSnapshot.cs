@@ -22,6 +22,28 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("HypnoTech.Common.Dal.Routing.RouteSnapshot", b =>
+                {
+                    b.Property<string>("Scope")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Pending")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Scope");
+
+                    b.ToTable("publicRoutes", (string)null);
+                });
+
             modelBuilder.Entity("HypnoTech.Common.Models.EmailTemplate", b =>
                 {
                     b.Property<string>("Id")
@@ -188,6 +210,9 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<DateTime>("PublishedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Seo")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Slug")
                         .HasColumnType("nvarchar(max)");
 
@@ -335,7 +360,19 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("Availability")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Brand")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Category")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Colour")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Condition")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Description")
@@ -347,7 +384,16 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<string>("FormatId")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Gtin")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ImagePath")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("MerchantListing")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Mpn")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Name")
@@ -357,6 +403,12 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Price")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Size")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Sku")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Slug")
@@ -833,11 +885,44 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                             b1.Property<string>("Id")
                                 .HasColumnType("nvarchar(450)");
 
+                            b1.Property<string>("Availability")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Brand")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Colour")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Condition")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Gtin")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("ImagePath")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("MerchantListing")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Mpn")
+                                .HasColumnType("nvarchar(max)");
+
                             b1.Property<string>("Name")
                                 .HasColumnType("nvarchar(max)");
 
                             b1.Property<int>("PersistenceOrder")
                                 .HasColumnType("int");
+
+                            b1.Property<string>("Price")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Size")
+                                .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("Sku")
+                                .HasColumnType("nvarchar(max)");
 
                             b1.HasKey("MerchItemId", "Id");
 

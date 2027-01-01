@@ -1,4 +1,16 @@
 (() => {
+    if (document.body.hasAttribute("data-record-events")) {
+        // Local, per-document demonstration only. No storage or network requests.
+        window.demoEvents = [];
+        for (const name of [
+            "page:viewed", "product:viewed", "cart:itemAdded", "cart:itemRemoved",
+            "checkout:started", "checkout:paymentStarted", "checkout:paymentFailed",
+            "checkout:cancelled", "checkout:completed"
+        ]) {
+            events.on(name, () => window.demoEvents.push(name));
+        }
+    }
+
     window.demoCart = {
         execute: function () {
             const cart = document.getElementById("cart-page");
@@ -64,6 +76,11 @@
 
     document.addEventListener("change", event => {
         if (event.target.id !== "product-option") return;
+        const variant = event.target.selectedOptions[0];
+        if (!variant) return;
+        document.querySelector("[data-product-image]").src = variant.dataset.image;
+        document.querySelector(".js-add-to-cart").disabled = variant.disabled;
+        document.querySelector("[data-add-message]").textContent = "";
         document.querySelectorAll("[data-option-price]").forEach(price => {
             price.hidden = price.dataset.optionPrice !== event.target.value;
         });
@@ -71,7 +88,7 @@
 
     document.addEventListener("click", event => {
         const addToCart = event.target.closest(".js-add-to-cart");
-        if (addToCart) {
+        if (addToCart && !addToCart.disabled) {
             const optionSelect = document.getElementById(addToCart.dataset.optionSelect);
             events.trigger("cart:addItem", {
                 merchId: addToCart.dataset.merchId,

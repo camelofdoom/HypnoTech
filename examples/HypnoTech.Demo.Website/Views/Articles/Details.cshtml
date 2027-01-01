@@ -1,10 +1,17 @@
 @model Article
 @{
-    ViewData["Title"] = Model.Title;
+    var (hero, share) = Model.Images(Model.HeroImagePath, DemoSeo.PreviewImages);
+    ViewData.SetSeo(Model, DemoSeo.Articles, Url.Action("Details", "Articles", new { slug = Model.Slug }),
+        new SocialImage(share.Path, share.Alt, share.Width, share.Height), "article",
+        DateTime.SpecifyKind(Model.PublishedAt, DateTimeKind.Utc));
 }
 <article class="article-detail" data-testid="article-detail">
     <header><span class="eyebrow">@Model.PublishedAt.ToString("d MMMM yyyy")</span><h1>@Model.Title</h1><p>@Model.Summary</p></header>
-    <img class="feature-image" src="@Model.HeroImagePath" alt="" />
+    <img class="feature-image" src="@hero.Path" alt="@(hero.Alt ?? "")" width="@hero.Width" height="@hero.Height" />
+    @if (hero.Caption != null)
+    {
+        <p class="fine-print">@hero.Caption</p>
+    }
     <div class="rich-copy">@Html.Raw(Model.Body)</div>
     <a class="back-link" asp-action="Index" data-navigo>← Back to stories</a>
 </article>
