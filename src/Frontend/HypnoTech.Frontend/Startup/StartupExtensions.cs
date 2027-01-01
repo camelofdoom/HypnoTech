@@ -17,6 +17,7 @@ using HypnoTech.Common.Security;
 using HypnoTech.Frontend.Attributes;
 using Microsoft.AspNetCore.CookiePolicy;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 
 namespace HypnoTech.Frontend.Startup
@@ -44,6 +45,10 @@ namespace HypnoTech.Frontend.Startup
         }
 
         public static void ConfigureHypnoTech(this IApplicationBuilder app, IWebHostEnvironment env, IConfiguration config)
+            => app.ConfigureHypnoTech(env, config, null);
+
+        public static void ConfigureHypnoTech(this IApplicationBuilder app, IWebHostEnvironment env,
+            IConfiguration config, Action<IEndpointRouteBuilder> mapEndpoints)
         {
             if (env.IsDevelopment())
             {
@@ -85,6 +90,7 @@ namespace HypnoTech.Frontend.Startup
             app.UseRouting();
             app.UseEndpoints(endpoints =>
             {
+                mapEndpoints?.Invoke(endpoints);
                 endpoints.MapControllerRoute(
                     name: "default",
                     pattern: "{controller=Home}/{action=Index}/{id?}");

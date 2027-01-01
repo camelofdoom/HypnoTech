@@ -21078,10 +21078,17 @@ typeof tinymce !== 'undefined' && tinymce.PluginManager.add('imageUpload', funct
             var files = document.getElementById("tinymce-image-upload-file").files;
             showUploadingUI();
 
-            ajax.postWithFiles("/Uploads/UploadRichTextImage", files).done(function (response) {
+            var uploadUrl = editor.getElement().dataset.uploadUrl || "/Uploads/UploadRichTextImage";
+            ajax.postWithFiles(uploadUrl, files).done(function (response) {
                 if (response.url) {
-                    var img = "<img src=\"" + response.url + "\" width=\"100%\">";
-                    editor.insertContent(img);
+                    var description = document.getElementById("tinymce-image-description");
+                    var attributes = { src: response.url, width: "100%" };
+                    if (description) {
+                        attributes.alt = description.value;
+                        description.value = "";
+                        editor.selection.collapse(false);
+                    }
+                    editor.insertContent(editor.dom.createHTML("img", attributes));
                     hideUploadingUI();
                     uploading = false;
                     $("#tinymce-image-upload").modal("hide");
@@ -21091,7 +21098,7 @@ typeof tinymce !== 'undefined' && tinymce.PluginManager.add('imageUpload', funct
                     hideUploadingUI();
                     uploading = false;
                 }
-            });
+            }).fail(hideUploadingUI);
         });
     }
 

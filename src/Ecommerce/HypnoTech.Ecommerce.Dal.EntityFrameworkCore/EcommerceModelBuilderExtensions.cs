@@ -86,6 +86,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 entity.ToTable("orders");
                 entity.HasKey(order => order.PaymentId);
                 entity.Property(order => order.PaymentId).ValueGeneratedNever();
+                entity.Property(order => order.MailingListConsent).HasMaxLength(64);
                 entity.Property(order => order.PromotionReservationId).HasMaxLength(32);
                 entity.Ignore(order => order.SpecialDeliveryCost);
                 entity.Property(order => order.TrackingSurcharge).HasPrecision(18, 2);

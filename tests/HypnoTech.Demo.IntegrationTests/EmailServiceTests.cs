@@ -3,11 +3,14 @@ using System.IO;
 using System.Net;
 using System.Net.Mail;
 using System.Net.Sockets;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Emails;
+using HypnoTech.Common.Emails.MailingLists;
 using HypnoTech.Common.Models;
+using Microsoft.Extensions.DependencyInjection;
 using HypnoTech.Common.Models.Settings;
 using Xunit;
 
@@ -39,6 +42,53 @@ public sealed class EmailServiceTests
             "recipient@example.test", "SmtpTest", "SmtpTest", new Message(), timeout.Token));
 
         Assert.StartsWith(expectedCommand, await command);
+    }
+
+    [Fact]
+    public async Task Mailing_list_smtp_includes_plain_text_and_html_alternatives()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfigAdminRepository>(new Settings(new EmailConfig
+        {
+            EnableEmails = true, Sender = "sender@example.test",
+            SmtpServer = IPAddress.Loopback.ToString(), SmtpPort = ((IPEndPoint)listener.LocalEndpoint).Port
+        }));
+        services.AddMailingList("lantern", "news", new Uri("https://example.test"), "Send updates.");
+        await using var provider = services.BuildServiceProvider();
+        var sender = provider.GetRequiredService<IMailingListSender>();
+        var capture = CaptureAsync(listener, timeout.Token);
+        await sender.SendHtmlAsync("reader@example.test", "News", "<p>Release</p>", "Release", timeout.Token);
+        var mime = await capture;
+        Assert.Contains("multipart/alternative", mime);
+        Assert.Contains("text/plain", mime);
+        Assert.Contains("text/html", mime);
+    }
+
+    private static async Task<string> CaptureAsync(TcpListener listener, CancellationToken token)
+    {
+        using var connection = await listener.AcceptTcpClientAsync(token);
+        await using var stream = connection.GetStream();
+        using var reader = new StreamReader(stream);
+        await using var writer = new StreamWriter(stream) { NewLine = "\r\n", AutoFlush = true };
+        await writer.WriteLineAsync("220 relay.example.test ready");
+        foreach (var command in new[] { "EHLO ", "MAIL FROM:", "RCPT TO:" })
+        {
+            Assert.StartsWith(command, await reader.ReadLineAsync(token));
+            await writer.WriteLineAsync("250 OK");
+        }
+        Assert.Equal("DATA", await reader.ReadLineAsync(token));
+        await writer.WriteLineAsync("354 Start mail input");
+        var data = new StringBuilder();
+        while (await reader.ReadLineAsync(token) is string line && line != ".")
+        {
+            data.AppendLine(line);
+        }
+        await writer.WriteLineAsync("250 OK");
+        return data.ToString();
     }
 
     private static async Task<string> ReadCommandAsync(TcpListener listener, CancellationToken token)

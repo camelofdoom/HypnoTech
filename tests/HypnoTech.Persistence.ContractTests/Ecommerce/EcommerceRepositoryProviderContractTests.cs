@@ -561,13 +561,16 @@ public abstract class EcommerceRepositoryProviderContractTests
                 [new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
             var repository = context.OrderRepository;
             var order = CreateOrder("cs_test_checkout");
+            order.MailingListConsent = "consent-version";
             order.Items.Add(new OrderItem { Item = "Print", Quantity = 2, RowPrice = 14m });
             await repository.SaveOrderAsync(order, token);
+            Assert.Equal(order.MailingListConsent, (await repository.GetOrderAsync(order.PaymentId, token)).MailingListConsent);
             var completion = new PaymentCompletion { PaymentId = order.PaymentId, SaleId = "pi_test" };
             var results = await Task.WhenAll(repository.CompleteOrderAsync(completion, token),
                 repository.CompleteOrderAsync(completion, token));
             var completed = Assert.Single(results.Where(item => item != null));
             Assert.Equal("COMPLETE", completed.Status);
+            Assert.Null(completed.MailingListConsent);
             Assert.Equal("Print", Assert.Single(completed.Items).Item);
             await repository.CancelOrderAsync(order.PaymentId, token);
             Assert.Equal("COMPLETE", (await repository.GetOrderAsync(order.PaymentId, token)).Status);
@@ -576,8 +579,10 @@ public abstract class EcommerceRepositoryProviderContractTests
             Assert.Equal("SHIPPED", (await repository.GetOrderAsync(order.PaymentId, token)).Status);
 
             var expired = CreateOrder("cs_test_expired");
+            expired.MailingListConsent = "consent-version";
             await repository.SaveOrderAsync(expired, token);
             await repository.CancelOrderAsync(expired.PaymentId, token);
+            Assert.Null((await repository.GetOrderAsync(expired.PaymentId, token)).MailingListConsent);
             Assert.Null(await repository.CompleteOrderAsync(
                 new PaymentCompletion { PaymentId = expired.PaymentId }, token));
         });

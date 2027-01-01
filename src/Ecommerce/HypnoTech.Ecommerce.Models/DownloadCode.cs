@@ -2,9 +2,11 @@ namespace HypnoTech.Ecommerce.Models
 {
     public class DownloadCode
     {
+        /// <summary>First issue time. Keeps an issued code unavailable after its recipient has been removed.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public System.DateTime? AssignedAtUtc { get; set; }
 
+        /// <summary>Matches Order.AssignmentGroup for order fulfilment. Manually issued codes have no order link.</summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public string AssignmentGroup { get; set; }
 

@@ -15,10 +15,15 @@
                             <label class="custom-file-label" for="tinymce-image-upload-file">Choose file</label>
                         </div>
                     </div>
+                    @if (Model is HypnoTech.Cms.Areas.Settings.ViewModels.MailingListUpdate)
+                    {
+                        <label for="tinymce-image-description">Image description</label>
+                        <input class="form-control" id="tinymce-image-description" maxlength="250" placeholder="Album title or description of the cover" />
+                    }
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-light" type="button" data-dismiss="modal">Close</button>
-                    <button class="btn btn-dark">Add</button>
+                    <button type="submit" class="btn btn-dark">Add</button>
                 </div>
             </form>
             <div id="tinymce-image-upload-uploading">

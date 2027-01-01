@@ -480,6 +480,10 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.Property<string>("EmailAddress")
                         .HasColumnType("text");
 
+                    b.Property<string>("MailingListConsent")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("PayerId")
                         .HasColumnType("text");
 

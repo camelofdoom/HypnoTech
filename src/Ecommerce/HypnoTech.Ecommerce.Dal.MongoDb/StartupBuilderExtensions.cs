@@ -116,6 +116,7 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
                 cm.MapMember(c => c.AssignmentGroup).SetElementName("assignmentGroup").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.DateTime).SetElementName("createdDate").SetSerializer(new DateTimeSerializer(BsonType.DateTime));
                 cm.MapMember(c => c.PaymentId).SetElementName("paymentId");
+                cm.MapMember(c => c.MailingListConsent).SetElementName("mailingListConsent").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.PromotionReservationId).SetElementName("promotionReservationId").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.SaleId).SetElementName("saleId");
                 cm.MapMember(c => c.SaleUrl).SetElementName("saleUrl");

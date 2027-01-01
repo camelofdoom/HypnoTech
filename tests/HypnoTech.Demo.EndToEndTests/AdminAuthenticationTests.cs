@@ -206,6 +206,8 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             await page.GetByLabel("Choose an option").SelectOptionAsync(new SelectOptionValue { Label = "Indigo" });
             await page.GetByRole(AriaRole.Button, new() { Name = "Add to basket", Exact = true }).ClickAsync();
             await page.GetByTestId("persistent-basket").GetByText("Review demo checkout").ClickAsync();
+            var optIn = page.Locator("[data-mailing-list]");
+            await Assertions.Expect(optIn).Not.ToBeCheckedAsync();
             var pay = page.GetByRole(AriaRole.Button, new() { Name = "Pay with Stripe" });
             await pay.ClickAsync();
             Assert.Null(request);
@@ -225,10 +227,13 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             await Assertions.Expect(page.Locator("#payment-error")).ToHaveTextAsync("Local payment declined");
             Assert.Equal(["page:viewed", "checkout:started", "checkout:paymentFailed"],
                 await page.EvaluateAsync<string[]>("demoEvents"));
+            Assert.DoesNotContain("mailingListConsent", request);
+            await optIn.CheckAsync();
             await pay.ClickAsync();
             var embedded = page.Locator("#stripe-checkout");
             await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
             var fields = System.Net.WebUtility.UrlDecode(request);
+            Assert.Contains("summary[mailingListConsent]=" + await optIn.GetAttributeAsync("value"), fields);
             Assert.Contains("address[name]=Synthetic Buyer", fields);
             Assert.Contains("address[countryCode]=GB", fields);
             Assert.Contains("summary[specialDelivery]=true", fields);
@@ -238,6 +243,7 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             await Assertions.Expect(embedded).ToBeEmptyAsync();
             await Assertions.Expect(page.GetByLabel("Full name")).ToHaveValueAsync("Synthetic Buyer");
             await Assertions.Expect(pay).ToBeEnabledAsync();
+            await optIn.UncheckAsync();
             await page.GetByLabel("Full name").FillAsync("Second Buyer");
             await pay.ClickAsync();
             await Assertions.Expect(embedded).ToHaveTextAsync("Local payment form");
@@ -245,6 +251,7 @@ public sealed class AdminAuthenticationTests : DemoPageTest
             Assert.Equal(["page:viewed", "checkout:started", "checkout:paymentFailed",
                 "checkout:paymentStarted", "checkout:paymentStarted"], await page.EvaluateAsync<string[]>("demoEvents"));
             Assert.Contains("address[name]=Second Buyer", System.Net.WebUtility.UrlDecode(request));
+            Assert.DoesNotContain("mailingListConsent", request);
 
             request = null;
             await page.GoBackAsync();

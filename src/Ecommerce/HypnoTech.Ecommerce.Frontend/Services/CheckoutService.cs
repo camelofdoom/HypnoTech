@@ -33,6 +33,21 @@ namespace HypnoTech.Ecommerce.Frontend.Services
 
         private readonly CatalogueOptions _catalogue = new();
         private readonly CheckoutMetrics _metrics;
+        private readonly CheckoutMailingList _mailingList;
+
+        public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
+            IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
+            IOrderRepository orderRepository, IEmailService emailService,
+            IDownloadCodeRepository downloadCodeRepository, IConfigAdminRepository config,
+            IStripeService stripeService, CheckoutConfiguration checkoutConfiguration, IPromotionService promotions,
+            PendingStripeCheckout pending, IOptions<CatalogueOptions> catalogue, CheckoutMailingList mailingList,
+            CheckoutMetrics metrics = null)
+            : this(merchRepository, countryRepository, postageProfileRepository, payPalService, orderRepository,
+                emailService, downloadCodeRepository, config, stripeService, checkoutConfiguration, promotions,
+                pending, catalogue, metrics)
+        {
+            _mailingList = mailingList;
+        }
 
         public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
             IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
@@ -125,6 +140,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             {
                 PaypalEnabled = CheckoutConfiguration.PaypalEnabled(config?.Paypal),
                 StripeEnabled = stripeEnabled,
+                MailingList = stripeEnabled ? _mailingList?.Offer : null,
                 RetryAddress = retry?.Status == "CREATED" ? retry.Address : null,
                 RetryTracked = retry?.Tracked == true
             };
@@ -236,6 +252,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return StripeCreateResponse.Invalid("Stripe delivery is unavailable for the selected country.");
             }
 
+            var consent = _mailingList?.Offer?.Version == summary.MailingListConsent
+                ? summary.MailingListConsent : null;
             var fingerprint = PendingStripeCheckout.Fingerprint(details, address, summary.PromotionCode);
             var previous = _pending == null ? null : await _pending.GetOrderAsync(cancellationToken);
             if (previous?.Status is "COMPLETE" or "SHIPPED" && _pending.Matches(fingerprint))
@@ -245,7 +263,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             }
             if (previous?.Status == "CREATED")
             {
-                var resumed = await _stripeService.ResumePaymentAsync(previous, _pending.Matches(fingerprint),
+                var resumed = await _stripeService.ResumePaymentAsync(previous,
+                    _pending.Matches(fingerprint) && previous.MailingListConsent == consent,
                     stripe, cancellationToken);
                 if (resumed.Status != "EXPIRED")
                 {
@@ -254,7 +273,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             }
 
             var payment = await StartPaymentAsync(details,
-                () => _stripeService.CreatePaymentAsync(details, address, stripe, cancellationToken),
+                async () =>
+                {
+                    var created = await _stripeService.CreatePaymentAsync(details, address, stripe, cancellationToken);
+                    if (created.Order != null)
+                    {
+                        created.Order.MailingListConsent = consent;
+                    }
+                    return created;
+                },
                 response => response.Status == "SUCCESS" ? response.Order : null,
                 StripeCreateResponse.Invalid, cancellationToken);
             if (payment.Status == "SUCCESS" && payment.Order != null)
@@ -314,7 +341,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             var result = await _stripeService.ProcessWebhookAsync(body, signature, config.Stripe, cancellationToken);
             if (result.Completion != null)
             {
-                await CompleteOrderAsync(result.Completion, config.Email, config.Stripe?.IsProduction, cancellationToken);
+                await CompleteOrderAsync(result.Completion, config.Email, config.Stripe?.IsProduction,
+                    result.MailingListConsent, cancellationToken);
             }
             return result.Accepted;
         }
@@ -395,14 +423,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             if (payPalResponse.Status == "SUCCESS")
             {
                 (payPalResponse.Order, payPalResponse.OrderCompleted) = await CompleteOrderAsync(
-                    payPalResponse.ToPaymentCompletion(), emailConfig, null, cancellationToken);
+                    payPalResponse.ToPaymentCompletion(), emailConfig, null, null, cancellationToken);
             }
 
             return payPalResponse;
         }
 
         private async Task<(Order Order, bool Completed)> CompleteOrderAsync(
-            PaymentCompletion completion, EmailConfig emailConfig, bool? stripeLive, CancellationToken cancellationToken)
+            PaymentCompletion completion, EmailConfig emailConfig, bool? stripeLive, string consent,
+            CancellationToken cancellationToken)
         {
             var order = await _orderRepository.CompleteOrderAsync(completion, cancellationToken);
             if (order == null)
@@ -414,6 +443,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             if (stripeLive is bool live)
             {
                 _metrics?.Count(live, CheckoutMetrics.Outcome.Paid);
+                if (_mailingList != null && consent != null)
+                {
+                    await _mailingList.SubscribeAsync(order, consent, cancellationToken);
+                }
             }
 
             if (!string.IsNullOrEmpty(order.EmailAddress))

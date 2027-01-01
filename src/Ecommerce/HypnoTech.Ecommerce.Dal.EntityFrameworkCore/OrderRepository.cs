@@ -112,6 +112,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                     (order.Status == "CREATED" || order.Status == "EXECUTING"))
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(order => order.Status, "COMPLETE")
+                    .SetProperty(order => order.MailingListConsent, (string)null)
                     .SetProperty(order => order.AssignmentGroup, group)
                     .SetProperty(order => order.PayerId, completion.PayerId)
                     .SetProperty(order => order.SaleId, completion.SaleId)
@@ -144,6 +145,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             var pending = context.Set<Order>().Where(o => o.PaymentId == paymentId);
             var updated = await pending.Where(o => o.Status == "CREATED")
                 .ExecuteUpdateAsync(setters => setters.SetProperty(o => o.Status, "CANCELLED")
+                    .SetProperty(o => o.MailingListConsent, (string)null)
                     .SetProperty(o => o.CancelledAtUtc, verifiedAt), cancellationToken);
             if (updated != 0)
             {

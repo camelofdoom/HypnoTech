@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using HtmlAgilityPack;
 using HypnoTech.Common.Dal.Repositories;
+using HypnoTech.Common.Emails.MailingLists;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Ecommerce.Dal.Retention;
@@ -53,6 +54,9 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
 
     [Theory]
     [InlineData(false, 1400, 3575, null, PromotionType.Sale)]
+    [InlineData(false, 1400, 3575, null, PromotionType.Sale, true, true, true)]
+    [InlineData(true, 1120, 3015, null, PromotionType.Sale, true, true, true, true)]
+    [InlineData(true, 1400, 2175, "PAIR", PromotionType.BuyXGetY, true, true, false)]
     [InlineData(true, 1120, 3015, null, PromotionType.Sale)]
     [InlineData(true, 1120, 3015, "PRINT20", PromotionType.MoneyOff)]
     [InlineData(true, 1400, 2175, "PAIR", PromotionType.BuyXGetY)]
@@ -60,7 +64,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
     [InlineData(true, 1400, 2800, "POSTAGE", PromotionType.FreeDelivery, false, false)]
     public async Task Sandbox_checkout_saves_priced_order_and_fulfils_only_after_a_signed_paid_event(
         bool saleEnabled, int unitPence, int totalPence, string code, PromotionType type, bool tracked = true,
-        bool logMetrics = true)
+        bool logMetrics = true, bool? optIn = null, bool failSignup = false)
     {
         var token = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("lantern-checkout-").FullName;
@@ -146,6 +150,17 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             {
                 args = [.. args, "--Ecommerce:LogCheckoutMetrics=true"];
             }
+            if (optIn.HasValue)
+            {
+                args = [.. args, "--Demo:MailingListOrigin=https://example.test"];
+            }
+            if (failSignup)
+            {
+                await db.CreateCollectionAsync("mailingListSubscribers", new CreateCollectionOptions<BsonDocument>
+                {
+                    Validator = new BsonDocument("rejectSyntheticWrite", true)
+                }, token);
+            }
             var clock = new TestClock();
             using var host = Website.Program.CreateHostBuilder(args)
                 .ConfigureServices(services =>
@@ -207,6 +222,23 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.DoesNotContain(SigningSecret, html);
             var page = new HtmlDocument();
             page.LoadHtml(html);
+            var checkbox = page.DocumentNode.SelectSingleNode("//input[@data-mailing-list]");
+            var version = checkbox?.GetAttributeValue("value", "");
+            var list = scope.ServiceProvider.GetService<MailingListService>();
+            if (optIn.HasValue)
+            {
+                Assert.NotNull(list);
+                Assert.NotNull(checkbox);
+                Assert.Null(checkbox.Attributes["checked"]);
+                Assert.Equal(64, version.Length);
+                Assert.Contains("/mailing-list/privacy", html);
+                Assert.Contains("unsubscribe", await client.GetStringAsync("/mailing-list/privacy", token));
+            }
+            else
+            {
+                Assert.Null(checkbox);
+                Assert.Null(list);
+            }
             var form = new Dictionary<string, string>
             {
                 ["summary.countryCode"] = "GB",
@@ -223,6 +255,10 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 ["address.countryCode"] = "GB",
                 ["address.postalCode"] = "EX1 1EX"
             };
+            if (optIn.HasValue)
+            {
+                form["summary.mailingListConsent"] = version;
+            }
             Task<HttpResponseMessage> PayAsync() =>
                 client.PostAsync("/Checkout/PayWithStripe", new FormUrlEncodedContent(form), token);
             Assert.Equal(HttpStatusCode.BadRequest, (await PayAsync()).StatusCode);
@@ -436,9 +472,15 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                     Assert.Equal(["GET"], sessionCalls);
                     await CheckUsesAsync(1, 0);
 
-                    // A different address costs the same. Do not replace a processing session or
-                    // give up its promotion if Stripe cannot confirm expiry.
-                    form["address.address1"] = "1 Test Street";
+                    // Changing just the tick must replace an open session as reliably as an address change.
+                    if (optIn == false)
+                    {
+                        form.Remove("summary.mailingListConsent");
+                    }
+                    else
+                    {
+                        form["address.address1"] = "1 Test Street";
+                    }
                     sessionStatus = "complete";
                     Assert.Contains("INVALID", await (await PayAsync()).Content.ReadAsStringAsync(token));
                     Assert.Equal(["GET", "GET"], sessionCalls);
@@ -468,7 +510,8 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 await CheckUsesAsync(1, 0);
             }
             Assert.DoesNotContain("sk_test_local", body);
-            Assert.DoesNotContain("1 Test Street", body);
+            Assert.DoesNotContain(form["address.address1"], body);
+            Assert.DoesNotContain("mailingListConsent", body);
             Assert.True(response.Headers.CacheControl?.NoStore);
             var request = Assert.Single(requests);
             Assert.Equal("Bearer sk_test_local", request.Auth);
@@ -503,8 +546,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             }
             var created = await orders.GetOrderAsync(SessionId, token);
             Assert.Equal("CREATED", created.Status);
+            var stored = await db.GetCollection<BsonDocument>("orders")
+                .Find(new BsonDocument("paymentId", SessionId)).SingleAsync(token);
+            Assert.Equal(optIn == true, stored.Contains("mailingListConsent"));
+            Assert.Equal(optIn == true ? version : null, created.MailingListConsent);
             Assert.Equal("United Kingdom", created.Address.Country);
-            Assert.Equal("1 Test Street", created.Address.Address1);
+            Assert.Equal(form["address.address1"], created.Address.Address1);
             Assert.Equal(tracked, created.Tracked);
             Assert.Equal(surcharge, created.SpecialDeliveryCost);
             Assert.Equal(postage, created.Postage);
@@ -547,7 +594,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.DoesNotContain("cart:clear", pending);
             Assert.DoesNotContain("checkout:completed", pending);
             Assert.DoesNotContain("checkout:cancelled", pending);
-            Assert.DoesNotContain("1 Test Street", pending);
+            Assert.DoesNotContain(form["address.address1"], pending);
             Assert.DoesNotContain("buyer@example.test", pending);
 
             Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, totalPence, secret: "wrong"));
@@ -557,12 +604,29 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, status: "unpaid"));
             Assert.Equal("CREATED", (await orders.GetOrderAsync(SessionId, token)).Status);
             Assert.False(Directory.Exists("TestEmails"));
+            if (list != null)
+            {
+                Assert.Equal(0, await list.CountAsync(token));
+            }
 
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.async_payment_succeeded"));
+            if (optIn == true && !failSignup)
+            {
+                var member = Assert.Single(await list.SearchAsync(null, 0, 10, token));
+                Assert.Equal("buyer@example.test", member.Email);
+                Assert.Equal(created.DateTime, member.ConsentedAtUtc);
+                Assert.Contains("Lantern House", member.ConsentText);
+                await list.UnsubscribeAsync(member.UnsubscribeToken, token);
+            }
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence));
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired"));
             var paid = await orders.GetOrderAsync(SessionId, token);
             Assert.Equal("COMPLETE", paid.Status);
+            Assert.Null(paid.MailingListConsent);
+            if (list != null)
+            {
+                Assert.Equal(0, await list.CountAsync(token));
+            }
             await merch.UpdateOneAsync(print, Builders<BsonDocument>.Update.Unset("options.1.availability"),
                 cancellationToken: token);
             Assert.Equal("pi_example", paid.SaleId);
@@ -612,7 +676,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             var statusOnly = await publicReturn.Content.ReadAsStringAsync(token);
             Assert.Contains("Payment confirmed", statusOnly);
             Assert.DoesNotContain("checkout:completed", statusOnly);
-            Assert.DoesNotContain("1 Test Street", statusOnly);
+            Assert.DoesNotContain(form["address.address1"], statusOnly);
             Assert.DoesNotContain("buyer@example.test", statusOnly);
             Assert.DoesNotContain("pi_example", statusOnly);
             using var external = new HttpRequestMessage(HttpMethod.Get, returnUrl);
@@ -629,7 +693,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             Assert.Contains("""events.notify?.("checkout:completed")""", receipt);
             Assert.Equal(receipt.IndexOf("checkout:completed", StringComparison.Ordinal),
                 receipt.LastIndexOf("checkout:completed", StringComparison.Ordinal));
-            Assert.Contains("1 Test Street", receipt);
+            Assert.Contains(form["address.address1"], receipt);
             Assert.Contains("buyer@example.test", receipt);
             Assert.Contains("pi_example", receipt);
             Assert.Contains($"Total £{total:F2}", receipt);
@@ -685,6 +749,11 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             await orders.SaveOrderAsync(created, token);
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
                 id: created.PaymentId, status: "unpaid", early: true));
+            if (list != null)
+            {
+                Assert.Equal(0, await list.CountAsync(token));
+                Assert.Null((await orders.GetOrderAsync("cs_test_failed", token)).MailingListConsent);
+            }
             var retention = scope.ServiceProvider.GetService<OrderRetentionService>();
             if (!saleEnabled)
             {

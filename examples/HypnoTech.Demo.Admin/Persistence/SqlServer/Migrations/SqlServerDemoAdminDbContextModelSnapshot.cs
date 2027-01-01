@@ -480,6 +480,10 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<string>("EmailAddress")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("MailingListConsent")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("PayerId")
                         .HasColumnType("nvarchar(max)");
 

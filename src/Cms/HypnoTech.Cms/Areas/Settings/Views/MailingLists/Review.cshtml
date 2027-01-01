@@ -1,0 +1,19 @@
+@model HypnoTech.Cms.Areas.Settings.ViewModels.MailingListUpdate
+@{
+    Layout = "_SettingsLayout";
+    ViewData["Title"] = "Review update";
+}
+<div class="container">
+    <h1>Review update</h1>
+    <p><strong>Subject</strong> @Model.Subject</p>
+    <iframe title="Email preview" class="w-100 border mb-3" height="580" sandbox="allow-same-origin" referrerpolicy="no-referrer"
+            srcdoc="@ViewData["EmailPreview"]"></iframe>
+    <p>There are @ViewData["Count"] subscribers. Sending may take a moment. Keep this page open until it finishes.</p>
+    <form action="/Settings/MailingLists/Send" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="subject" value="@Model.Subject" />
+        <input type="hidden" name="message" value="@Model.Message" />
+        <button type="submit" class="btn btn-secondary" name="confirm" value="false">Edit</button>
+        <button type="submit" class="btn btn-primary" name="confirm" value="true">Send to current subscribers</button>
+    </form>
+</div>

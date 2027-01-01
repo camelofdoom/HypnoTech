@@ -12,16 +12,44 @@ and SQL Server, call `modelBuilder.AddHypnoTechMailingLists()` in both contexts
 and apply an additive migration from the host that owns the schema. The demo
 includes [PostgreSQL](../../examples/HypnoTech.Demo.Admin/Persistence/PostgreSql/Migrations)
 and [SQL Server](../../examples/HypnoTech.Demo.Admin/Persistence/SqlServer/Migrations)
-examples.
+examples. EF ecommerce hosts also need the nullable orders column
+`MailingListConsent` before upgrading either host, even with signups off.
+MongoDB uses an optional `mailingListConsent` field. Upgrade both MongoDB
+readers before enabling writes.
 
 ```csharp
 services.AddMailingList("lantern", "news", new Uri("https://example.test"),
     "Email me occasional release and artist news from Lantern House. I can unsubscribe at any time.");
 ```
 
-Map `endpoints.MapMailingListUnsubscribe()` on the public host using
-`HypnoTech.Common.Emails.MailingLists`. Keep this HTTPS origin and route
-stable. A preview of the email link opens a form. Only submitting that form
+On the public site, import `HypnoTech.Ecommerce.Frontend.Startup` and
+`HypnoTech.Common.Emails.MailingLists`. In service configuration enable the
+checkout offer with a local link to your own privacy notice.
+
+```csharp
+services.AddCheckoutMailingList("/privacy");
+```
+
+In the Stripe section immediately before the payment button, include the
+[shared partial](../../src/Ecommerce/HypnoTech.Ecommerce.Frontend/Views/Shared/_MailingListSignup.cshtml).
+Use the matching ecommerce JS bundle.
+
+```cshtml
+@if (Model.MailingList != null)
+{
+    <partial name="_MailingListSignup" model="Model.MailingList" />
+}
+```
+
+Map the public route in the site's endpoint configuration. With the standard
+frontend startup helper, use the overload below.
+
+```csharp
+app.ConfigureHypnoTech(environment, configuration,
+    endpoints => endpoints.MapMailingListUnsubscribe());
+```
+
+Keep the HTTPS origin and route stable. A preview of the email link opens a form. Only submitting that form
 deletes the subscription. The token identifies one subscription and should be
 treated as confidential. Exclude query strings and form bodies from proxy and
 application logs. Use the engine's `ExcludeSensitiveRequests` filter with Serilog.
@@ -33,23 +61,76 @@ time and the exact wording. Search and downloads use protected forms. CSV
 contains email only. Addresses that could start spreadsheet formulas have an
 apostrophe prefix. Protect downloaded copies and delete them after use.
 
-## Checkout and updates
+## Checkout
 
-[Phase 3](../v1.4-retention-and-mailing-lists-plan.md#phase-3--paid-checkout-and-label-updates)
-will connect the checkbox. Call `SubscribeFromPaidCheckoutAsync` from the
-verified payment handler with the checkout address, explicit choice, UTC time
-and wording saved for that session. It accepts only the configured wording.
-Consume that choice once. Replaying a processed payment after removal could
-otherwise enrol someone again. A repeated purchase during membership preserves
-the original consent and link. There is no signup email.
+Payment through Stripe is the only signup path. The checked box submits a
+version derived from the site, list and wording. The server compares it to
+the current offer before saving it on the pending order. A changed choice
+replaces the session. Stripe's UTC session creation time records the opt-in.
+Completion and cancellation clear the version. A signed paid event uses the
+checkout email and matching wording to create the subscription. There is no
+confirmation email. A repeat purchase preserves the original entry and link.
 
-For each update call `MailingListService.SendUpdateAsync` with the subscriber's
-token, subject, message and cancellation token. It looks up the current address,
-returns false if the entry has gone, and appends a personalised unsubscribe URL.
-Use a clear sender identity. The default plain-text sender uses the existing SMTP
-settings and requires email delivery to be enabled. Tests can register their own
-`IMailingListSender`. Order emails use the existing transactional service.
-The engine has no campaign editor or bulk delivery worker.
+Switching off signups or changing the wording before payment skips any
+outstanding requests for the old version. An absent address or a failed list
+write also skips signup. Payments and order mail continue independently.
+
+## Branding and images
+
+Admin renders updates using the same Handlebars conventions as order email.
+Put the site's existing `Head.hbs`, `Header.hbs` and `Footer.hbs` partials in
+`EmailTemplates/Partials` under the Admin content root. The default layout
+uses those partials when present. For more control, add
+[`EmailTemplates/MailingList.hbs`](../../examples/HypnoTech.Demo.Admin/EmailTemplates/MailingList.hbs)
+and include the templates in the published Admin package. The host can reuse
+its own header, colours and footer. A minimal example follows.
+
+```handlebars
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>{{Title}}</title>{{> Head}}</head>
+<body>
+    {{> Header}}
+    <h1>{{Title}}</h1>
+    {{{Body}}}
+    {{> Footer}}
+</body>
+</html>
+```
+
+`Title` and `Header` use the subject. `LogoImage`, `HeaderBackgroundImage`
+and `FooterBackgroundImage` use the configured public origin. Include
+`{{{Body}}}` once. The engine supplies the cleaned message and unsubscribe
+footer. A test or preview substitutes a placeholder for the personal link.
+
+Admin and Website must share the existing uploads directory. New JPEG and
+PNG images are stored under `Images/MailingList` at up to 1200 pixels per side.
+Keep files online for as long as readers should see them, including after a
+new deployment. Allow the Website origin in the Admin image policy
+(`ContentSecurityPolicy:img-src`) for preview. Use public site images and
+HTTPS links. Root-relative paths are expanded to the public origin. Scripts,
+editor styles and off-site image sources are discarded. No recipient identifier
+is added to artwork or release links.
+
+## Sending a small update
+
+1. Go to **Settings → Mailing lists → Write an update**. Enter the subject
+   and use the TinyMCE toolbar for headings, emphasis, lists and links.
+   **Add Image** uploads a cover at the cursor. Describe it for readers
+   who cannot see images. The sender includes a plain-text version with
+   descriptions, link destinations and the unsubscribe URL.
+2. **Send test to myself** uses the signed-in editor's address from **My Account**.
+   The test has a placeholder in place of a working unsubscribe link.
+3. **Review before sending** shows the branded HTML and current count. **Edit** returns
+   to the draft. **Send to current subscribers** reads the list again and
+   sends separate copies with personalised unsubscribe links.
+
+Keep the page open until the result appears. The request sends sequentially
+through the existing SMTP settings. Enable email delivery first. The result
+counts messages accepted by the sender, memberships skipped after removal,
+and failures. There is no delivery queue, history or automatic retry. If a send
+is interrupted, resubmitting can send duplicates. Tests can replace
+`IMailingListSender` with a local capture. Receipts use the transactional service.
 
 ## Removal and rollback
 

@@ -5,6 +5,7 @@ using HypnoTech.Cms.Services;
 using HypnoTech.Cms.Startup;
 using HypnoTech.Common.Dal.EntityFrameworkCore;
 using HypnoTech.Common.Dal.MongoDb;
+using HypnoTech.Common.Emails;
 using HypnoTech.Demo.Admin.HostedServices;
 using HypnoTech.Demo.Admin.Persistence.EntityFrameworkCore;
 using HypnoTech.Demo.Admin.Persistence.PostgreSql;
@@ -47,7 +48,13 @@ public sealed class Startup
             .WithVariantColour()
             .WithVariantPrice());
         services.AddMediaAdmin(Configuration);
-        services.AddCms(Configuration, _ => { });
+        var cms = services.AddCms(Configuration, _ => { });
+        if (Configuration["Demo:MailingListOrigin"] is string origin)
+        {
+            services.AddMailingList("lantern", "news", new Uri(origin),
+                "Email me occasional release and artist news from Lantern House. I can unsubscribe at any time.");
+            cms.AddMailingListManagement();
+        }
         services.AddCmsRoutes(new CmsSlugPolicy<Article>(
             new("localhost", "/articles", "en"), row => row.Slug, (row, value) => row.Slug = value));
 

@@ -18,6 +18,40 @@ public sealed class AdminContentTests : DemoPageTest
     }
 
     [Fact]
+    public Task Mailing_list_editor_uploads_a_cover_and_previews_the_branded_email() =>
+        RunJourneyAsync(nameof(Mailing_list_editor_uploads_a_cover_and_previews_the_branded_email), async page =>
+        {
+            await LoginAsync(page);
+            await page.GotoAsync($"{Fixture.AdminUrl}/Settings/MailingLists");
+            await page.GetByText("Write an update").ClickAsync();
+            await page.GetByLabel("Subject").FillAsync("New release");
+            var editor = page.FrameLocator("#message_ifr").Locator("body");
+            await editor.FillAsync("Out now");
+            await editor.SelectTextAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Bold", Exact = true }).ClickAsync();
+            await page.GetByRole(AriaRole.Button, new() { Name = "Add Image" }).ClickAsync();
+            await page.Locator("#tinymce-image-upload-file").SetInputFilesAsync(new FilePayload
+            {
+                Name = "album cover.png",
+                MimeType = "image/png",
+                Buffer = TestImage
+            });
+            await page.GetByLabel("Image description").FillAsync("Release artwork");
+            await page.Locator("#tinymce-image-upload-form button[type=submit]").ClickAsync();
+            await Assertions.Expect(editor.Locator("img")).ToHaveCountAsync(1);
+            await page.GetByText("Review before sending").ClickAsync();
+            var preview = page.Locator("iframe[title='Email preview']");
+            var html = await preview.GetAttributeAsync("srcdoc");
+            Assert.Contains("Lantern House", html);
+            Assert.Contains("<strong>Out now", html);
+            Assert.Contains("alt=\"Release artwork\"", html);
+            Assert.Contains(Fixture.WebsiteUrl + "/Images/MailingList/", html);
+            await page.WaitForFunctionAsync("() => document.querySelector('iframe').contentDocument.querySelector('img')?.naturalWidth > 0");
+            await page.GetByText("Edit", new() { Exact = true }).ClickAsync();
+            await Assertions.Expect(editor.Locator("img")).ToHaveCountAsync(1);
+        }, captureDomSnapshots: false); // The email sandbox blocks Playwright's snapshot script.
+
+    [Fact]
     public Task Variant_edits_reprice_the_linked_product_and_stale_baskets_can_recover() =>
         RunJourneyAsync(nameof(Variant_edits_reprice_the_linked_product_and_stale_baskets_can_recover), async page =>
         {

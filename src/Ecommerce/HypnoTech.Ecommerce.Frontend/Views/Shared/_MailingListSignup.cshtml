@@ -1,0 +1,8 @@
+@model HypnoTech.Ecommerce.Frontend.Models.MailingListOffer
+<p>
+    <label>
+        <input type="checkbox" autocomplete="off" data-mailing-list value="@Model.Version" data-bind="disable: processing" />
+        @Model.ConsentText
+    </label>
+    <a href="@Model.PrivacyPath" target="_blank" rel="noopener">Privacy notice</a>
+</p>

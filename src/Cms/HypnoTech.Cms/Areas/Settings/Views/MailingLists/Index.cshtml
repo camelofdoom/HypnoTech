@@ -5,7 +5,12 @@
 }
 <div class="container">
     <h1>Mailing list</h1>
+    @if (TempData["MailingListResult"] is string result)
+    {
+        <div class="alert alert-info" role="status">@result</div>
+    }
     <p>@Model.Count subscribers</p>
+    <a class="btn btn-primary mb-3" href="/Settings/MailingLists/Compose">Write an update</a>
     <form method="post" action="/Settings/MailingLists/Export" class="float-right">
         @Html.AntiForgeryToken()
         <button class="btn btn-outline-primary" type="submit">Export all emails as CSV</button>

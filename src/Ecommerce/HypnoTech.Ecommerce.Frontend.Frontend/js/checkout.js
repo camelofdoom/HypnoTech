@@ -162,7 +162,7 @@ function CheckoutViewModel(countries, retry) {
         }
     }
 
-    function pay(url, onSuccess) {
+    function pay(url, onSuccess, consent) {
         if (self.processing() || self.calculating() || self.unavailable.items().length || self.deliveryUnavailable()) {
             return;
         }
@@ -180,6 +180,7 @@ function CheckoutViewModel(countries, retry) {
         self.processing(true);
         ajax.post(url, {
             summary: {
+                ...(consent ? { mailingListConsent: consent } : {}),
                 expectedTotal: self.total(),
                 promotionCode: self.promotion.submitted(),
                 specialDelivery: self.specialDelivery(),
@@ -239,7 +240,7 @@ function CheckoutViewModel(countries, retry) {
             }
             events.notify?.("checkout:paymentStarted");
             document.getElementById("stripe-checkout").scrollIntoView();
-        });
+        }, document.querySelector("[data-mailing-list]:checked")?.value);
     };
 
     self.editDelivery = function () {

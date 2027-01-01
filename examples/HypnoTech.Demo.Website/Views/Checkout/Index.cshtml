@@ -80,6 +80,10 @@
                 }
                 @if (Model.StripeEnabled)
                 {
+                    @if (Model.MailingList != null)
+                    {
+                        <partial name="_MailingListSignup" model="Model.MailingList" />
+                    }
                     <button type="button" class="button button-primary" data-bind="click: payWithStripe, disable: processing() || calculating()">Pay with Stripe</button>
                 }
                 <p id="payment-error" role="alert" data-bind="text: paymentError, visible: paymentError"></p>

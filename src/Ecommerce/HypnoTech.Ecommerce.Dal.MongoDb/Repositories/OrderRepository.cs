@@ -117,6 +117,7 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
         {
             var update = Builders<BsonDocument>.Update
                 .Set("status", "COMPLETE")
+                .Unset("mailingListConsent")
                 .Set("payerId", completion.PayerId)
                 .Set("saleId", completion.SaleId)
                 .Set("saleUrl", completion.SaleUrl)
@@ -151,7 +152,7 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
 
         private async Task<bool> CancelAsync(string paymentId, System.DateTime? verifiedAt, CancellationToken cancellationToken)
         {
-            var update = Builders<BsonDocument>.Update.Set("status", "CANCELLED");
+            var update = Builders<BsonDocument>.Update.Set("status", "CANCELLED").Unset("mailingListConsent");
             if (verifiedAt.HasValue)
             {
                 update = update.Set("cancelledAtUtc", verifiedAt.Value);
