@@ -12,6 +12,7 @@ namespace HypnoTech.Common.Emails
         {
             services.AddSingleton(new MailingListOptions(site, list, publicOrigin, consentText, acceptSignups));
             services.AddAntiforgery();
+            services.AddMvcCore().AddRazorViewEngine().AddApplicationPart(typeof(MailingListEndpoints).Assembly);
             services.TryAddTransient<IMailingListSender, SmtpMailingListSender>();
             services.AddScoped<MailingListService>();
             return services;

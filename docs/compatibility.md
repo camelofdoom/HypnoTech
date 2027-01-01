@@ -72,8 +72,13 @@ Update log filters to the [new category](frontend-integration.md#optional-server
 HypnoTech implements flash messages locally. No Vereyon package is required.
 The demo persistence types now use their provider folders as namespace suffixes.
 
-Pin all modules to [1.4.0-rc.1](releases/v1.4.0-rc.1.md) during testing.
-Update the checkout JavaScript with the server. Retention, mailing list
+Pin all modules to [1.4.0-rc.2](releases/v1.4.0-rc.2.md) during testing.
+From RC1, rebuild both hosts. No new migrations, URL changes or email
+resends are needed. The [unsubscribe view](operations/mailing-list.md#unsubscribe-page)
+is now compiled into `HypnoTech.Common.Emails`. Existing opt-in endpoint
+registration still works without a host view.
+
+When upgrading from 1.3, update the checkout JavaScript with the server. Retention, mailing list
 management and checkout signup each need explicit registration.
 
 - **EF Core** ecommerce hosts need the nullable [retention fields](operations/order-retention.md)

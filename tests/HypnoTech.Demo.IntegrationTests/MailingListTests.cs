@@ -30,11 +30,13 @@ public sealed class MailingListTests(DemoMongoFixture mongo) : IClassFixture<Dem
     private const string Unsubscribe = "/mailing-list/unsubscribe";
     private const string Consent = "Email me Lantern House news.";
 
-    [Fact]
-    public async Task Public_link_previews_and_unprotected_forms_cannot_remove_subscribers()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Public_link_previews_and_unprotected_forms_cannot_remove_subscribers(bool useSiteView)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var app = CreateHost(admin: false);
+        await using var app = CreateHost(admin: false, useSiteView: useSiteView);
         app.MapMailingListUnsubscribe();
         await app.StartAsync(token);
         using var client = Client(app);
@@ -46,12 +48,18 @@ public sealed class MailingListTests(DemoMongoFixture mongo) : IClassFixture<Dem
         await list.SubscribeFromPaidCheckoutAsync("listener@example.test", true, DateTime.UtcNow, Consent, token);
         var subscriber = Assert.Single(await list.SearchAsync(null, 0, 10, token));
 
+        using var invalid = await client.GetAsync($"{Unsubscribe}?token=short", token);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         using var preview = await client.GetAsync($"{Unsubscribe}?token={subscriber.UnsubscribeToken}", token);
         preview.EnsureSuccessStatusCode();
         Assert.True(preview.Headers.CacheControl.NoStore);
         Assert.Equal("no-referrer", preview.Headers.GetValues("Referrer-Policy").Single());
         var html = await preview.Content.ReadAsStringAsync(token);
+        Assert.Contains("noindex", preview.Headers.GetValues("X-Robots-Tag").Single());
+        Assert.Equal(useSiteView, html.Contains("Lantern House", StringComparison.Ordinal));
         Assert.DoesNotContain(subscriber.Email, html);
+        Assert.Contains($"action=\"{Unsubscribe}\"", html);
+        Assert.Equal(subscriber.UnsubscribeToken, Hidden(html, "token"));
         using var forged = await client.PostAsync(Unsubscribe, Form(("token", subscriber.UnsubscribeToken)), token);
         Assert.Equal(HttpStatusCode.BadRequest, forged.StatusCode);
         Assert.Equal(1, await list.CountAsync(token));
@@ -63,6 +71,11 @@ public sealed class MailingListTests(DemoMongoFixture mongo) : IClassFixture<Dem
             using var result = await client.PostAsync(Unsubscribe,
                 Form(("token", value), ("__RequestVerificationToken", csrf)), token);
             result.EnsureSuccessStatusCode();
+            var confirmation = await result.Content.ReadAsStringAsync(token);
+            Assert.Equal(useSiteView, confirmation.Contains("Lantern House", StringComparison.Ordinal));
+            Assert.Contains("You have been unsubscribed.", confirmation);
+            Assert.DoesNotContain(value, confirmation);
+            Assert.DoesNotContain("<form", confirmation);
             Assert.Equal(0, await list.CountAsync(token));
         }
     }
@@ -259,9 +272,13 @@ public sealed class MailingListTests(DemoMongoFixture mongo) : IClassFixture<Dem
         app.MapControllerRoute("areas", "{area:exists}/{controller=Home}/{action=Index}/{id?}");
     }
 
-    private WebApplication CreateHost(bool admin, string root = null)
+    private WebApplication CreateHost(bool admin, string root = null, bool useSiteView = false)
     {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = root });
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = useSiteView ? typeof(Website.Startup).Assembly.GetName().Name : null,
+            ContentRootPath = root
+        });
         builder.Logging.ClearProviders();
         builder.Configuration["AllowedHosts"] = "127.0.0.1";
         builder.WebHost.UseUrls("http://127.0.0.1:0");

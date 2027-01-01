@@ -1,0 +1,27 @@
+@model HypnoTech.Common.Emails.MailingLists.UnsubscribeViewModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lantern House news</title>
+</head>
+<body>
+    <main>
+        <h1>Lantern House news</h1>
+        @if (Model.Unsubscribed)
+        {
+            <p>You have been unsubscribed.</p>
+            <a href="/">Return to Lantern House</a>
+        }
+        else
+        {
+            <p>Stop receiving Lantern House news? You’ll still get emails about your orders.</p>
+            <partial name="/Views/MailingList/_UnsubscribeForm.cshtml" model="Model" />
+        }
+    </main>
+</body>
+</html>

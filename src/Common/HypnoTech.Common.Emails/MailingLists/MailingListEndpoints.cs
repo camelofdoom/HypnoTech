@@ -1,8 +1,11 @@
-using System.Net;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 
 namespace HypnoTech.Common.Emails.MailingLists;
@@ -17,7 +20,7 @@ public static class MailingListEndpoints
         return endpoints;
     }
 
-    private static async Task<IResult> UnsubscribeAsync(
+    private static async Task UnsubscribeAsync(
         HttpContext context, IAntiforgery antiforgery, MailingListService service)
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -29,31 +32,36 @@ public static class MailingListEndpoints
             var token = request.Query["token"].ToString();
             if (token.Length != 64)
             {
-                return Results.BadRequest();
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
             }
 
-            var csrf = antiforgery.GetAndStoreTokens(context);
-            return Page($"""
-                <form method="post" action="{Path}">
-                    <input type="hidden" name="{WebUtility.HtmlEncode(csrf.FormFieldName)}" value="{WebUtility.HtmlEncode(csrf.RequestToken)}">
-                    <input type="hidden" name="token" value="{WebUtility.HtmlEncode(token)}">
-                    <button type="submit">Unsubscribe</button>
-                </form>
-                """);
+            await RenderAsync(context, new UnsubscribeViewModel(token));
+            return;
         }
 
         if (!request.HasFormContentType || !await antiforgery.IsRequestValidAsync(context))
         {
-            return Results.BadRequest();
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
         }
         var form = await request.ReadFormAsync(context.RequestAborted);
         await service.UnsubscribeAsync(form["token"].ToString(), context.RequestAborted);
-        return Page("You have been unsubscribed.");
+        await RenderAsync(context, new UnsubscribeViewModel(null));
     }
 
-    private static IResult Page(string content) => Results.Content($"""
-        <!doctype html>
-        <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Mailing list</title></head><body><main><h1>Mailing list</h1>{content}</main></body></html>
-        """, "text/html; charset=utf-8");
+    private static Task RenderAsync(HttpContext context, UnsubscribeViewModel model)
+    {
+        // Keep the route opt-in even when a host maps conventional MVC routes.
+        var action = new ActionContext(context, context.GetRouteData(), new ActionDescriptor());
+        var view = new ViewResult
+        {
+            ViewName = "/Views/MailingList/Unsubscribe.cshtml",
+            ViewData = new ViewDataDictionary<UnsubscribeViewModel>(new EmptyModelMetadataProvider(), action.ModelState)
+            {
+                Model = model
+            }
+        };
+        return view.ExecuteResultAsync(action);
+    }
 }

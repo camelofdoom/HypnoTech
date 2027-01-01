@@ -132,6 +132,32 @@ and failures. There is no delivery queue, history or automatic retry. If a send
 is interrupted, resubmitting can send duplicates. Tests can replace
 `IMailingListSender` with a local capture. Receipts use the transactional service.
 
+## Unsubscribe page
+
+RC2 ships a [default Razor view](../../src/Common/HypnoTech.Common.Emails/Views/MailingList/Unsubscribe.cshtml).
+A Website can override it by adding `Views/MailingList/Unsubscribe.cshtml` at
+the same path. Keep `AddMailingList` and `MapMailingListUnsubscribe` unchanged.
+The [demo](../../examples/HypnoTech.Demo.Website/Views/MailingList/Unsubscribe.cshtml)
+uses the shared form for the first visit and renders a message after removal.
+
+```cshtml
+@model HypnoTech.Common.Emails.MailingLists.UnsubscribeViewModel
+@if (Model.Unsubscribed)
+{
+    <p>You have been unsubscribed.</p>
+}
+else
+{
+    <partial name="/Views/MailingList/_UnsubscribeForm.cshtml" model="Model" />
+}
+```
+
+The example assumes MVC tag helpers in `_ViewImports.cshtml`. The shared
+form posts the hidden token and antiforgery field to the existing URL without
+the query string. Keep tokens out of metadata, analytics and outbound links.
+The success model carries no token. No new controller or database migration
+is needed. Removing the override restores the default page.
+
 ## Removal and rollback
 
 Setting `acceptSignups: false` stops new entries. Keep the public route available

@@ -1,27 +1,27 @@
 # NuGet releases on GitHub Packages
 
-Publishing a GitHub Release for a tag such as `v1.4.0-rc.1` or `v1.3.1` starts the
+Publishing a GitHub Release for a tag such as `v1.4.0-rc.2` or `v1.3.1` starts the
 [package workflow](../.github/workflows/packages.yml). The tag supplies the NuGet
 version for all runtime projects listed under `src/` in `HypnoTech.slnx`, including
 dependencies between engine packages.
 
 ## Release candidates from the 1.4 branch
 
-1. Prepare the [release notes](releases/v1.4.0-rc.1.md) and shared version on
-   `codex/v1.4-retention-and-mailing-lists`. For RC1, set `VersionPrefix` to `1.4.0` and
-   `VersionSuffix` to `rc.1`. Confirm `Version` and `PackageVersion` both
-   resolve to `1.4.0-rc.1`.
+1. Prepare the [release notes](releases/v1.4.0-rc.2.md) and shared version on
+   `codex/v1.4-retention-and-mailing-lists`. For RC2, set `VersionPrefix` to `1.4.0` and
+   `VersionSuffix` to `rc.2`. Confirm `Version` and `PackageVersion` both
+   resolve to `1.4.0-rc.2`.
 2. Push the branch. Dispatch [CI](../.github/workflows/ci.yml) and
    [CodeQL](../.github/workflows/codeql.yml) on it. Verify the required checks
    passed on the exact commit to release. If the branch moves, check the new
    commit before tagging.
 3. Confirm the tag and release do not already exist. Create an annotated
-   `v1.4.0-rc.1` tag on the verified commit and push only that tag. Publish
-   **HypnoTech 1.4.0-rc.1** as a GitHub **prerelease** using the tracked notes
+   `v1.4.0-rc.2` tag on the verified commit and push only that tag. Publish
+   **HypnoTech 1.4.0-rc.2** as a GitHub **prerelease** using the tracked notes
    verbatim. Keep the current stable release marked latest.
 4. Verify the package workflow and consumer access as described below.
    Pin the exact RC in the consuming application for sandbox testing.
-   Publish corrections as `rc.2` or later from newly verified commits.
+   Publish corrections as `rc.3` or later from newly verified commits.
    Never move a published tag.
 
 ## Stable releases from main
@@ -36,7 +36,7 @@ the stable GitHub Release. See the [1.3.0 release notes](releases/v1.3.0.md).
 
 The workflow checks the package metadata and notices, publishes to the repository
 owner's NuGet feed, then restores every exact version into an empty cache and
-checks the source commit. For 1.4.0-rc.1, confirm all 29 packages match the tagged SHA.
+checks the source commit. For 1.4.0-rc.2, confirm all 29 packages match the tagged SHA.
 
 The existing 1.1 packages remain under `camelofcode`. Check the new
 `HypnoTech.Ecommerce.GoogleListings` package's repository link and
@@ -46,11 +46,11 @@ application's credentials as well as the publishing workflow's token.
 
 ## Backfill or retry a published tag
 
-To retry 1.4.0-rc.1 after publication, run the workflow from `main`
+To retry 1.4.0-rc.2 after publication, run the workflow from `main`
 with the existing tag as input.
 
 ```sh
-gh workflow run packages.yml --repo camelofdoom/HypnoTech --ref main -f tag=v1.4.0-rc.1
+gh workflow run packages.yml --repo camelofdoom/HypnoTech --ref main -f tag=v1.4.0-rc.2
 ```
 
 The workflow requires a published GitHub Release for the tag. A retry skips versions
