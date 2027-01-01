@@ -142,10 +142,10 @@ function PromotionCodeViewModel() {
         return code;
     };
 
-    self.update = function (quote) {
-        self.message(quote && quote.promotionCodeMessage || "");
-        self.deliveryMessage(quote && quote.deliveryMessage || "");
-        self.applied(!!(quote && quote.appliedPromotionCode));
+    self.update = function (calculation) {
+        self.message(calculation && calculation.promotionCodeMessage || "");
+        self.deliveryMessage(calculation && calculation.deliveryMessage || "");
+        self.applied(!!(calculation && calculation.appliedPromotionCode));
     };
 }
 
@@ -176,7 +176,9 @@ function UnavailableItemsViewModel() {
         });
         writeCartToCookie(remaining, cart.length);
         events.trigger("cart:updated");
-        if (!remaining.length) events.trigger("cart:emptied");
+        if (!remaining.length) {
+            events.trigger("cart:emptied");
+        }
     };
 }
 
@@ -198,16 +200,27 @@ function CartViewModel() {
     });
 
     var cartRequest;
+    self.calculating = ko.observable(false);
+    self.calculationError = ko.observable("");
+    self.retryCalculation = populateCart;
+
+    function cartFailed(_, status) {
+        if (status !== "abort") {
+            self.calculationError("We couldn’t update your basket. Your items are still saved.");
+        }
+    }
+
     function populateCart() {
         if (cartRequest) {
             cartRequest.abort();
         }
         var cart = readCartFromCookie();
-        if (cart) {
+        if (cart && cart.length) {
+            self.calculating(true);
             cartRequest = ajax.post("/Basket/GetDetails", {
                 items: cart,
                 promotionCode: self.promotion.read()
-            }).done(function (data) {
+            }, cartFailed).done(function (data) {
                 self.unavailable.items(data.unavailableItems || []);
                 self.items([]);
                 for (var i = 0; i < data.items.length; i++) {
@@ -219,11 +232,18 @@ function CartViewModel() {
                 self.rewardChoices((data.rewardChoices || []).map(function (reward) {
                     return new BasketRewardViewModel(reward);
                 }));
+                self.calculationError("");
+            }).always(function () {
+                self.calculating(false);
             });
         } else {
             self.items([]);
             self.unavailable.items([]);
             self.rewardChoices([]);
+            self.subTotal(0);
+            self.discount(0);
+            self.promotion.update(null);
+            self.calculationError("");
         }
     }
 

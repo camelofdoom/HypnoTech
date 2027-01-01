@@ -1,5 +1,11 @@
 # Known limitations
 
+## Basket recovery in [1.4.1](releases/v1.4.1.md)
+
+Custom views must render the [Retry control](frontend-integration.md#recovering-from-failed-basket-and-delivery-requests)
+or bind their own to the same view models. Retrying a calculation never
+resubmits payment.
+
 ## Order retention and mailing lists in [1.4.0](releases/v1.4.0.md)
 
 - [Cleanup](operations/order-retention.md) skips missing dates. The host supplies

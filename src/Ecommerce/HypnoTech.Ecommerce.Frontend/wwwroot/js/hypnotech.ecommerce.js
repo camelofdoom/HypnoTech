@@ -1592,10 +1592,10 @@ function PromotionCodeViewModel() {
         return code;
     };
 
-    self.update = function (quote) {
-        self.message(quote && quote.promotionCodeMessage || "");
-        self.deliveryMessage(quote && quote.deliveryMessage || "");
-        self.applied(!!(quote && quote.appliedPromotionCode));
+    self.update = function (calculation) {
+        self.message(calculation && calculation.promotionCodeMessage || "");
+        self.deliveryMessage(calculation && calculation.deliveryMessage || "");
+        self.applied(!!(calculation && calculation.appliedPromotionCode));
     };
 }
 
@@ -1626,7 +1626,9 @@ function UnavailableItemsViewModel() {
         });
         writeCartToCookie(remaining, cart.length);
         events.trigger("cart:updated");
-        if (!remaining.length) events.trigger("cart:emptied");
+        if (!remaining.length) {
+            events.trigger("cart:emptied");
+        }
     };
 }
 
@@ -1648,16 +1650,27 @@ function CartViewModel() {
     });
 
     var cartRequest;
+    self.calculating = ko.observable(false);
+    self.calculationError = ko.observable("");
+    self.retryCalculation = populateCart;
+
+    function cartFailed(_, status) {
+        if (status !== "abort") {
+            self.calculationError("We couldn’t update your basket. Your items are still saved.");
+        }
+    }
+
     function populateCart() {
         if (cartRequest) {
             cartRequest.abort();
         }
         var cart = readCartFromCookie();
-        if (cart) {
+        if (cart && cart.length) {
+            self.calculating(true);
             cartRequest = ajax.post("/Basket/GetDetails", {
                 items: cart,
                 promotionCode: self.promotion.read()
-            }).done(function (data) {
+            }, cartFailed).done(function (data) {
                 self.unavailable.items(data.unavailableItems || []);
                 self.items([]);
                 for (var i = 0; i < data.items.length; i++) {
@@ -1669,11 +1682,18 @@ function CartViewModel() {
                 self.rewardChoices((data.rewardChoices || []).map(function (reward) {
                     return new BasketRewardViewModel(reward);
                 }));
+                self.calculationError("");
+            }).always(function () {
+                self.calculating(false);
             });
         } else {
             self.items([]);
             self.unavailable.items([]);
             self.rewardChoices([]);
+            self.subTotal(0);
+            self.discount(0);
+            self.promotion.update(null);
+            self.calculationError("");
         }
     }
 
@@ -1760,22 +1780,22 @@ function CheckoutViewModel(countries, retry) {
         return utilities.formatCurrency(self.trackingSurcharge() || 0);
     });
 
-    function updateDelivery(quote) {
+    function updateDelivery(calculation) {
         var options = [];
-        var surcharge = quote ? quote.trackingSurcharge : null;
+        var surcharge = calculation ? calculation.trackingSurcharge : null;
         self.trackingSurcharge(surcharge);
-        self.postage(quote ? quote.postage : 0);
-        self.total(quote ? quote.total : 0);
-        if (quote) {
-            var standard = quote.deliveryDiscount ? "Free standard delivery" : "Standard delivery (" + self.formattedPostage() + ")";
+        self.postage(calculation ? calculation.postage : 0);
+        self.total(calculation ? calculation.total : 0);
+        if (calculation) {
+            var standard = calculation.deliveryDiscount ? "Free standard delivery" : "Standard delivery (" + self.formattedPostage() + ")";
             options.push(new DeliveryOptionsViewModel(standard, false));
             if (surcharge != null) {
-                var tracked = utilities.formatCurrency(quote.postage + surcharge);
+                var tracked = utilities.formatCurrency(calculation.postage + surcharge);
                 options.push(new DeliveryOptionsViewModel("Tracked delivery (" + tracked + ")", true));
             }
         }
         self.deliveryOptions(options);
-        self.specialDelivery(!!(quote && quote.tracked));
+        self.specialDelivery(!!(calculation && calculation.tracked));
     }
 
     self.formattedSubtotal = ko.pureComputed(function () {
@@ -1791,24 +1811,40 @@ function CheckoutViewModel(countries, retry) {
     });
 
     var checkoutStarted = false;
-    var quoteRequest;
+    var calculationRequest;
+    var requestedTracking;
     self.calculating = ko.observable(false);
+    self.calculationError = ko.observable("");
+    self.retryCalculation = function () {
+        populateCheckout(requestedTracking);
+    };
+
+    function calculationFailed(_, status) {
+        if (status !== "abort") {
+            self.deliveryUnavailable(true);
+            self.calculationError("We couldn’t update your order total. Please retry before paying.");
+            updateDelivery(null);
+        }
+    }
+
     function populateCheckout(tracked) {
-        if (quoteRequest) {
-            quoteRequest.abort();
+        if (calculationRequest) {
+            calculationRequest.abort();
         }
         var cart = readCartFromCookie();
         var hasCountry = !!self.countryCode();
         var promotionCode = self.promotion.read();
         if (cart && cart.length) {
             self.calculating(true);
-            quoteRequest = ajax.post(hasCountry ? "/Checkout/GetDetails" : "/Basket/GetDetails",
+            requestedTracking = tracked || self.specialDelivery();
+            calculationRequest = ajax.post(hasCountry ? "/Checkout/GetDetails" : "/Basket/GetDetails",
                 {
-                    specialDelivery: tracked || self.specialDelivery(),
+                    specialDelivery: requestedTracking,
                     countryCode: self.countryCode(),
                     promotionCode: promotionCode,
                     items: cart
-                }).done(function (data) {
+                }, calculationFailed).done(function (data) {
+                    self.calculationError("");
                     self.deliveryUnavailable(!data);
                     self.unavailable.items(data?.unavailableItems || []);
                     if (!data) {
@@ -1829,18 +1865,14 @@ function CheckoutViewModel(countries, retry) {
                         checkoutStarted = true;
                         events.notify?.("checkout:started");
                     }
-            }).fail(function (_, status) {
-                if (status !== "abort") {
-                    self.deliveryUnavailable(true);
-                    updateDelivery(null);
-                }
-            }).always(function () {
-                self.calculating(false);
-            });
+                }).always(function () {
+                    self.calculating(false);
+                });
         } else {
             self.items([]);
             self.unavailable.items([]);
             self.deliveryUnavailable(false);
+            self.calculationError("");
             self.subTotal(0);
             self.discount(0);
             updateDelivery(null);
@@ -1853,7 +1885,9 @@ function CheckoutViewModel(countries, retry) {
     var embeddedCheckout;
 
     function paymentFailed(message, notify = true) {
-        if (notify) events.notify?.("checkout:paymentFailed");
+        if (notify) {
+            events.notify?.("checkout:paymentFailed");
+        }
         self.processing(false);
         self.paymentError(message);
         if (!document.getElementById("payment-error")) {
@@ -1895,6 +1929,8 @@ function CheckoutViewModel(countries, retry) {
                 postalCode: self.postalCode(),
                 region: self.region()
             }
+        }, function (request, status) {
+            paymentFailed("Could not start payment. Please try again.", status !== "abort" && request.status !== 0);
         }).done(function (data) {
             if (data.status === "SUCCESS") {
                 onSuccess(data);
@@ -1902,15 +1938,15 @@ function CheckoutViewModel(countries, retry) {
                 paymentFailed(data.validationMessage);
                 events.trigger("cart:updated");
             }
-        }).fail(function (request, status) {
-            paymentFailed("Could not start payment. Please try again.", status !== "abort" && request.status !== 0);
         });
     }
 
     self.payWithPaypal = function () {
         pay("/Checkout/Pay", function (data) {
             Cookies.set("paypal_payment_id", data.order.paymentId);
-            if (data.redirectUrl) events.notify?.("checkout:paymentStarted");
+            if (data.redirectUrl) {
+                events.notify?.("checkout:paymentStarted");
+            }
             window.location = data.redirectUrl;
         });
     };
