@@ -490,7 +490,9 @@ public abstract class EcommerceRepositoryProviderContractTests
             Assert.Equal(0, pending.RedeemedUses);
             Assert.Equal(0, pending.RemainingUses);
 
-            await orders.CancelOrderAsync(order.PaymentId, token);
+            var cancellations = await Task.WhenAll(orders.TryCancelOrderAsync(order.PaymentId, token),
+                orders.TryCancelOrderAsync(order.PaymentId, token));
+            Assert.Single(cancellations.Where(changed => changed));
             await orders.CancelOrderAsync(order.PaymentId, token);
             Assert.Equal(1, Assert.Single(await promotions.GetPromotionsAsync(token)).RemainingUses);
             Assert.True(await orders.TryReservePromotionsAsync("next", [offer.Id], token));
@@ -501,7 +503,7 @@ public abstract class EcommerceRepositoryProviderContractTests
             var completed = await Task.WhenAll(orders.CompleteOrderAsync(callback, token),
                 orders.CompleteOrderAsync(callback, token));
             Assert.Single(completed.Where(result => result != null));
-            await orders.CancelOrderAsync(paid.PaymentId, token);
+            Assert.False(await orders.TryCancelOrderAsync(paid.PaymentId, token));
             await orders.ReleasePromotionsAsync("next", token);
             Assert.False(await orders.TryReservePromotionsAsync("extra", [offer.Id], token));
             Assert.Null(await promotions.SavePromotionAsync(offer, token));

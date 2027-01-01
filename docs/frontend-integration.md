@@ -391,6 +391,43 @@ The fallback uses the existing persistent `window.cartModel`, so the drawer and 
 show the same state. The same function runs on an initial full cart page and after
 partial navigation; the binding check prevents applying Knockout twice.
 
+## Optional server-side Stripe checkout counts
+
+Set `Ecommerce:LogCheckoutMetrics` to `true` in the website configuration before
+calling `AddEcommerce`. Restart the website to change this setting. The default is
+off. This uses the built-in checkout and Stripe services and needs no browser
+listener, new cookie, database migration or analytics provider.
+
+The application logger receives a structured Information entry per active mode
+every 15 minutes and on graceful shutdown. For example, a test interval might show
+
+```text
+Stripe checkout Test: requests 10, started 6, paid 4, expired 1, closed early 1, failed 0
+```
+
+| Field | What one count means |
+| --- | --- |
+| Requests | A checkout model prepared with Stripe enabled. Refreshes, retries and automated requests can add to this count. |
+| Started | A new Stripe order saved. Resuming the same session adds nothing. |
+| Paid | An order transitioned to complete after verified payment, even if the receipt never opened. |
+| Expired | An unpaid session reached expiry. This is an estimate of payment abandonment. |
+| ClosedEarly | A session was expired early, for example to change the delivery address. |
+| Failed | An asynchronous payment failed. A declined attempt that can still be retried is not terminal. |
+
+Configure signed events for `checkout.session.completed`, `checkout.session.expired`,
+`checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`.
+A custom order repository must implement `TryCancelOrderAsync` to count cancellations
+only when its atomic update changes a pending order. The default implementation
+calls the existing cancellation method and reports no confirmed transition.
+
+Filter the application log by `HypnoTech.Ecommerce.Frontend.Services.CheckoutMetrics`
+and sum fields separately for Test and Live across instances. The built-in MongoDB
+warning sink excludes Information entries. Keep this category in a local log sink.
+The counters contain no request, visitor, product or order identifiers. They
+cannot reveal who returned, which basket was left behind, or whether a later
+order came from the same person. Starts and outcomes can fall in different
+intervals. A crash can lose unflushed counts. Reconcile sales against orders.
+
 ## Optional browser events
 
 Load the v1.3 Frontend bundle and register listeners once in a persistent site script,

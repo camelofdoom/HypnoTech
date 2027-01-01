@@ -20,6 +20,11 @@ namespace HypnoTech.Ecommerce.Frontend.Startup
             {
                 services.Configure(configure);
             }
+            if (configuration.GetValue<bool>("Ecommerce:LogCheckoutMetrics"))
+            {
+                services.AddSingleton<CheckoutMetrics>();
+                services.AddHostedService(provider => provider.GetRequiredService<CheckoutMetrics>());
+            }
             services.AddHttpContextAccessor();
             services.AddScoped<PendingStripeCheckout>();
             services.AddScoped<ICatalogueQuoteService, CatalogueQuoteService>();

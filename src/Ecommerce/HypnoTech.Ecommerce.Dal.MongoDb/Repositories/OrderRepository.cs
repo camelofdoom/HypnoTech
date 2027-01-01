@@ -130,7 +130,10 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
             return order;
         }
 
-        public async Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default)
+        public Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default) =>
+            TryCancelOrderAsync(paymentId, cancellationToken);
+
+        public async Task<bool> TryCancelOrderAsync(string paymentId, CancellationToken cancellationToken = default)
         {
             var document = await Collection.FindOneAndUpdateAsync(
                 CreatedOrder(paymentId), Builders<BsonDocument>.Update.Set("status", "CANCELLED"),
@@ -139,6 +142,7 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
             {
                 await ReleasePromotionsAsync(id.AsString, CancellationToken.None);
             }
+            return document != null;
         }
 
         private static BsonDocument CreatedOrder(string paymentId) =>

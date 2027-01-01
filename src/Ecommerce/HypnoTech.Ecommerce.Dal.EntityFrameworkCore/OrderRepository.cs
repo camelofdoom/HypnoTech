@@ -120,7 +120,10 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             return order;
         }
 
-        public async Task CancelOrderAsync(
+        public Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default) =>
+            TryCancelOrderAsync(paymentId, cancellationToken);
+
+        public async Task<bool> TryCancelOrderAsync(
             string paymentId,
             CancellationToken cancellationToken = default)
         {
@@ -135,6 +138,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 await SettleAsync(context, reservationId, false, cancellationToken);
             }
             await transaction.CommitAsync(cancellationToken);
+            return updated != 0;
         }
 
         public async Task<PagedListResponse<Order>> GetOrdersAsync(

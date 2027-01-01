@@ -20,6 +20,11 @@ namespace HypnoTech.Ecommerce.Frontend.Services
     public class StripeService(IOrderRepository orders, IConfiguration configuration)
         : IStripeService
     {
+        private readonly CheckoutMetrics _metrics;
+
+        public StripeService(IOrderRepository orders, IConfiguration configuration, CheckoutMetrics metrics)
+            : this(orders, configuration) => _metrics = metrics;
+
         protected virtual StripeClient BuildClient(StripeConfig config) => new StripeClient(config.SecretKey);
 
         public async Task<StripeCreateResponse> CreatePaymentAsync(CheckoutDetails details,
@@ -135,6 +140,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         {
             const string unavailable = "Unable to check the previous Stripe payment. Please try again later.";
             var sessions = BuildClient(config).V1.Checkout.Sessions;
+            var replaced = false;
             try
             {
                 var session = await sessions.GetAsync(order.PaymentId, cancellationToken: cancellationToken);
@@ -154,6 +160,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                             ? StripeCreateResponse.Invalid(unavailable) : Success(session, config, order);
                     }
 
+                    replaced = true;
                     session = await sessions.ExpireAsync(order.PaymentId, cancellationToken: cancellationToken);
                 }
                 if (session?.Id != order.PaymentId || session.Status != "expired")
@@ -168,7 +175,10 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             }
 
             // Use the same idempotent release as the signed expiry webhook, which can arrive first.
-            await orders.CancelOrderAsync(order.PaymentId, cancellationToken);
+            if (await orders.TryCancelOrderAsync(order.PaymentId, cancellationToken))
+            {
+                _metrics?.Count(config.IsProduction, replaced ? CheckoutMetrics.Outcome.ClosedEarly : CheckoutMetrics.Outcome.Expired);
+            }
             return new StripeCreateResponse { Status = "EXPIRED" };
         }
 
@@ -210,7 +220,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             }
             if (notification.Type is "checkout.session.expired" or "checkout.session.async_payment_failed")
             {
-                await orders.CancelOrderAsync(session.Id, cancellationToken);
+                if (await orders.TryCancelOrderAsync(session.Id, cancellationToken))
+                {
+                    // A changed basket may trigger an early expiry webhook before ResumePaymentAsync returns.
+                    var outcome = notification.Type == "checkout.session.async_payment_failed"
+                        ? CheckoutMetrics.Outcome.Failed
+                        : notification.Created < session.ExpiresAt
+                            ? CheckoutMetrics.Outcome.ClosedEarly : CheckoutMetrics.Outcome.Expired;
+                    _metrics?.Count(config.IsProduction, outcome);
+                }
                 return new(true);
             }
 

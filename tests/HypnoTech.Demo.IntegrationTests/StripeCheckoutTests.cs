@@ -55,9 +55,10 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
     [InlineData(true, 1120, 3015, "PRINT20", PromotionType.MoneyOff)]
     [InlineData(true, 1400, 2175, "PAIR", PromotionType.BuyXGetY)]
     [InlineData(true, 1400, 3125, "POSTAGE", PromotionType.FreeDelivery)]
-    [InlineData(true, 1400, 2800, "POSTAGE", PromotionType.FreeDelivery, false)]
+    [InlineData(true, 1400, 2800, "POSTAGE", PromotionType.FreeDelivery, false, false)]
     public async Task Sandbox_checkout_saves_priced_order_and_fulfils_only_after_a_signed_paid_event(
-        bool saleEnabled, int unitPence, int totalPence, string code, PromotionType type, bool tracked = true)
+        bool saleEnabled, int unitPence, int totalPence, string code, PromotionType type, bool tracked = true,
+        bool logMetrics = true)
     {
         var token = TestContext.Current.CancellationToken;
         var root = Directory.CreateTempSubdirectory("lantern-checkout-").FullName;
@@ -138,13 +139,20 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                 File.Copy(template, Path.Combine(root, "EmailTemplates", Path.GetFileName(template)));
             }
             Directory.SetCurrentDirectory(root);
+            var totals = new MetricLog();
+            if (logMetrics)
+            {
+                args = [.. args, "--Ecommerce:LogCheckoutMetrics=true"];
+            }
             using var host = Website.Program.CreateHostBuilder(args)
                 .ConfigureWebHost(web => web.UseContentRoot(site).UseEnvironment(Environments.Development)
                     .ConfigureServices(services => services
+                        .AddSingleton<ILogger<CheckoutMetrics>>(totals)
                         .AddTransient<IPayPalService>(_ => PayPalServiceTests.CreateService(paypal.BaseUrl))
                         .AddTransient<IStripeService>(provider =>
                         new LocalStripe(provider.GetRequiredService<IOrderRepository>(),
-                            provider.GetRequiredService<IConfiguration>(), BaseUrl(api)))))
+                            provider.GetRequiredService<IConfiguration>(), BaseUrl(api),
+                            provider.GetService<CheckoutMetrics>()))))
                 .Build();
             await host.StartAsync(token);
             using var scope = host.Services.CreateScope();
@@ -653,7 +661,30 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             {
                 await CheckUsesAsync(0, pair ? 1 : 2);
             }
+            // Signed retries and late callbacks must not duplicate a transition.
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
+                id: created.PaymentId, status: "unpaid"));
+            created.PaymentId = "cs_test_failed";
+            created.PromotionReservationId = null;
+            await orders.SaveOrderAsync(created, token);
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.async_payment_failed",
+                id: created.PaymentId, status: "unpaid"));
+            created.PaymentId = "cs_test_early";
+            await orders.SaveOrderAsync(created, token);
+            Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
+                id: created.PaymentId, status: "unpaid", early: true));
             await host.StopAsync(token);
+            if (logMetrics)
+            {
+                var entry = Assert.Single(totals.Messages);
+                Assert.Equal($"Stripe checkout Test: requests {(pair ? 3 : 2)}, started {(pair ? 2 : 1)}, " +
+                    $"paid 1, expired 1, closed early {(pair ? 2 : 1)}, failed 1", entry);
+            }
+            else
+            {
+                Assert.Null(scope.ServiceProvider.GetService<CheckoutMetrics>());
+                Assert.Empty(totals.Messages);
+            }
         }
         finally
         {
@@ -666,11 +697,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
 
     private static async Task<HttpStatusCode> NotifyAsync(HttpClient client, int amount, string type = "checkout.session.completed",
         string status = "paid", string currency = "gbp", string secret = SigningSecret,
-        bool live = false, string id = SessionId)
+        bool live = false, string id = SessionId, bool early = false)
     {
         var body = JsonSerializer.Serialize(new
         {
             id = "evt_example",
+            created = 1780100000,
             type,
             @object = "event",
             livemode = live,
@@ -683,6 +715,7 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
                     @object = "checkout.session",
                     mode = "payment",
                     livemode = live,
+                    expires_at = early ? 1780100100 : 1780100000,
                     payment_status = status,
                     amount_total = amount,
                     currency,
@@ -764,8 +797,18 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
     private static string BaseUrl(IHost host) => host.Services.GetRequiredService<IServer>()
         .Features.Get<IServerAddressesFeature>().Addresses.Single();
 
-    private sealed class LocalStripe(IOrderRepository orders, IConfiguration configuration, string url)
-        : StripeService(orders, configuration)
+    private sealed class MetricLog : ILogger<CheckoutMetrics>
+    {
+        public ConcurrentQueue<string> Messages { get; } = new();
+        public IDisposable BeginScope<TState>(TState state) => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception error, Func<TState, Exception, string> format)
+            => Messages.Enqueue(format(state, error));
+    }
+
+    private sealed class LocalStripe(IOrderRepository orders, IConfiguration configuration, string url,
+        CheckoutMetrics metrics = null)
+        : StripeService(orders, configuration, metrics)
     {
         protected override StripeClient BuildClient(StripeConfig config) =>
             new StripeClient(config.SecretKey, apiBase: url,
