@@ -203,7 +203,11 @@ namespace HypnoTech.Cms.Services
         private async Task CheckDestinationsAsync(TClass model, bool editing, CancellationToken token)
         {
             var mapping = FormClassMapping.GetMapping<TClass>();
-            if (mapping.Seo == null || model is not ISeoPage { Seo: { } fields }) return;
+            if (mapping.Seo == null || model is not ISeoPage { Seo: { } fields })
+            {
+                return;
+            }
+
             IEnumerable<TClass> others = [];
             if (!string.IsNullOrWhiteSpace(fields.CanonicalUrl))
             {
@@ -211,13 +215,20 @@ namespace HypnoTech.Cms.Services
                 var rows = await _repository.GetAllAsync<object>(cancellationToken: token);
                 others = rows.Where(row => mapping.GetId(row) != id);
             }
-            if (mapping.Seo.DestinationError(model, others) is { } error) throw new RouteConflictException(error);
+            if (mapping.Seo.DestinationError(model, others) is { } error)
+            {
+                throw new RouteConflictException(error);
+            }
         }
 
         private async Task BuildSeoAsync(Form form, TClass model, bool editing, CancellationToken token)
         {
             var mapping = FormClassMapping.GetMapping<TClass>();
-            if (mapping.Seo == null) return;
+            if (mapping.Seo == null)
+            {
+                return;
+            }
+
             var id = editing && model != null ? mapping.GetId(model) : null;
             var rows = model == null ? Array.Empty<TClass>() : await _repository.GetAllAsync<object>(cancellationToken: token);
             var stored = id == null ? null : rows.FirstOrDefault(row => mapping.GetId(row) == id);
@@ -225,7 +236,11 @@ namespace HypnoTech.Cms.Services
                 rows.Where(row => mapping.GetId(row) != id));
             if (form.Seo.RequestedSlug is { } slug)
             {
-                if (_routes == null) throw new InvalidOperationException("Slug editing requires AddCmsRoutes.");
+                if (_routes == null)
+                {
+                    throw new InvalidOperationException("Slug editing requires AddCmsRoutes.");
+                }
+
                 try
                 {
                     await _routes.CheckSlugAsync(_repository, id, slug, token);

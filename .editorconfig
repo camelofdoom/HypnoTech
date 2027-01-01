@@ -10,6 +10,12 @@ trim_trailing_whitespace = true
 [*.{cs,csproj,slnx}]
 indent_size = 4
 
+[*.cs]
+csharp_prefer_braces = true:error
+dotnet_diagnostic.IDE0011.severity = error
+csharp_style_namespace_match_folder = true:error
+dotnet_diagnostic.IDE0130.severity = error
+
 [*.{json,js,mjs,scss,yml,yaml}]
 indent_size = 2
 

@@ -7,7 +7,7 @@ using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Media.Dal.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-namespace HypnoTech.Demo.Admin.Persistence;
+namespace HypnoTech.Demo.Admin.Persistence.EntityFrameworkCore;
 
 public abstract class DemoAdminDbContext : DbContext
 {

@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using HypnoTech.EntityFrameworkCore;
 using Microsoft.AspNetCore.Hosting;
 
-namespace HypnoTech.Demo.Admin.Persistence;
+namespace HypnoTech.Demo.Admin.Persistence.EntityFrameworkCore;
 
 internal sealed class DemoRelationalSeeder : IHypnoTechStartupSeeder
 {

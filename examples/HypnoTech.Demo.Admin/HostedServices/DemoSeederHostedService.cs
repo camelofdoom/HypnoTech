@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 
-namespace HypnoTech.Demo.Admin;
+namespace HypnoTech.Demo.Admin.HostedServices;
 
 internal sealed class DemoSeederHostedService : IHostedService
 {

@@ -25,14 +25,22 @@ public sealed class CatalogueOptions
 
     public CatalogueOptions WithDefaultCondition(ProductCondition condition)
     {
-        if (!Enum.IsDefined(condition)) throw new ArgumentOutOfRangeException(nameof(condition));
+        if (!Enum.IsDefined(condition))
+        {
+            throw new ArgumentOutOfRangeException(nameof(condition));
+        }
+
         _condition = condition.ToString();
         return this;
     }
 
     public CatalogueOptions WithDefaultAvailability(ProductAvailability availability)
     {
-        if (!Enum.IsDefined(availability)) throw new ArgumentOutOfRangeException(nameof(availability));
+        if (!Enum.IsDefined(availability))
+        {
+            throw new ArgumentOutOfRangeException(nameof(availability));
+        }
+
         _availability = availability.ToString();
         return this;
     }

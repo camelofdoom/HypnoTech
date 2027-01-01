@@ -49,7 +49,9 @@ public static class DemoCmsMappings
             {
                 // The date input has no time component. Retain an existing publication instant.
                 if (stored != null && stored.PublishedAt.Date == item.PublishedAt.Date)
+                {
                     item.PublishedAt = stored.PublishedAt;
+                }
             });
             map.EnableSeo(DemoSeo.Titles, DemoSeo.Articles,
                     a => new { a.Title, a.Summary, a.Body, a.HeroImagePath, a.PublishedAt })

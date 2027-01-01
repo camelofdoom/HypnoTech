@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Ecommerce.Frontend.Extensions;
+using HypnoTech.Ecommerce.Frontend.HostedServices;
 using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;

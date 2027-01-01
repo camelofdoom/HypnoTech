@@ -15,7 +15,11 @@ public static class SeoRegistration
         SearchContent<T> source, Func<T, object> publicContent)
         where T : class, ISeoPage
     {
-        if (map.Seo != null) throw new InvalidOperationException("SEO is already enabled for this form.");
+        if (map.Seo != null)
+        {
+            throw new InvalidOperationException("SEO is already enabled for this form.");
+        }
+
         return map.Seo = new(rules, source.Title, source.Description, publicContent);
     }
 }
@@ -94,13 +98,28 @@ public sealed class SeoMapping<T>
         var warnings = new List<string>();
         if (model != null)
         {
-            if (Clean(fields.Title) == null && Clean(_title(model)) == null) warnings.Add("The page has no title.");
+            if (Clean(fields.Title) == null && Clean(_title(model)) == null)
+            {
+                warnings.Add("The page has no title.");
+            }
             else if (others.Any(row => string.Equals(title, Title(row), StringComparison.OrdinalIgnoreCase)))
+            {
                 warnings.Add("Another page uses this title.");
-            if (length > _rules.Warning) warnings.Add($"Consider a shorter title. Aim for {_rules.Target} characters.");
-            if (description == null) warnings.Add("The page has no description.");
+            }
+
+            if (length > _rules.Warning)
+            {
+                warnings.Add($"Consider a shorter title. Aim for {_rules.Target} characters.");
+            }
+
+            if (description == null)
+            {
+                warnings.Add("The page has no description.");
+            }
             else if (others.Any(row => string.Equals(description, Description(row), StringComparison.OrdinalIgnoreCase)))
+            {
                 warnings.Add("Another page uses this description.");
+            }
         }
 
         var editor = new SeoEditor(fields, new(title, length, description, warnings), _slug,
@@ -114,9 +133,15 @@ public sealed class SeoMapping<T>
         var fields = Fields(model);
         if (_canonical != null && Clean(fields.CanonicalUrl) is { } url &&
             (!LocalPath(url) || !_canonical(model, url, others)))
+        {
             return "Choose an approved local page path or clear the preferred URL.";
+        }
+
         if (_images != null && Clean(fields.SocialImagePath) is { } path && !_images.ContainsKey(path))
+        {
             return "Choose an available sharing image or use the page image.";
+        }
+
         return null;
     }
 
@@ -151,11 +176,21 @@ public sealed class SeoMapping<T>
             };
         }
         var now = DateTime.UtcNow;
-        if (stored == null) next.CreatedUtc = now;
+        if (stored == null)
+        {
+            next.CreatedUtc = now;
+        }
+
         if (_listing != null && (stored == null || !Equals(_listing(model), _listing(stored))))
+        {
             next.ListingModifiedUtc = now;
+        }
+
         if (stored == null || next != old || uploaded != null || !Equals(_content(model), _content(stored)))
+        {
             next.ModifiedUtc = now;
+        }
+
         page.Seo = next == new SeoFields() ? null : next;
     }
 }

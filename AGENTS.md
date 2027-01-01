@@ -13,6 +13,22 @@ data, branding, or imagery from private client websites. Treat those sites as ex
 production consumers. Additional payment-provider work in
 `ecommerce-payments-plan.md` is deferred.
 
+## Code style
+
+Always use curly braces around every `if`, `else if`, `else` and loop body
+(`for`, `foreach`, `await foreach`, `while` and `do … while`). This includes
+single statements, guard clauses and early returns without exception. Apply
+this convention to all authored code, including tests, examples and snippets.
+Keep C# diagnostic `IDE0011` at error severity.
+
+Namespaces must match the project root namespace plus the directory path of
+each C# file. Update imports and registrations when moving files. Keep
+`IDE0130` at error severity and never suppress a mismatch.
+
+Give each top-level type its own file named after the type. Put hosted service
+implementations in the owning project's `HostedServices/` folder. Keep the
+[hosted service index](docs/architecture.md#hosted-services) up to date.
+
 ## Compatibility rules
 
 - Preserve public namespaces, assembly names, routes, action behaviour, static asset

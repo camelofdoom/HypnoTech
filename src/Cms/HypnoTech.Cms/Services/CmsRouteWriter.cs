@@ -36,7 +36,11 @@ public sealed class CmsRouteWriter<T>(IPublicRouteRepository store, CmsSlugPolic
     {
         var batch = await new PublicRoutes(store).ReadAsync(policy.Scope, token);
         await ImportExistingAsync(repository, batch, token);
-        if (slug.Contains('/')) throw new RouteConflictException("Enter just the final part of the URL.");
+        if (slug.Contains('/'))
+        {
+            throw new RouteConflictException("Enter just the final part of the URL.");
+        }
+
         batch.Set(new(id ?? Guid.NewGuid().ToString("N"), policy.Scope.Prefix + "/" + slug, SlugMode.Manual));
     }
 
@@ -48,7 +52,10 @@ public sealed class CmsRouteWriter<T>(IPublicRouteRepository store, CmsSlugPolic
             var id = insert ? Guid.NewGuid().ToString("N") : mapping.GetId(model);
             var reviewed = requested ?? policy.ReviewedSlug(model);
             if (requested?.Contains('/') == true)
+            {
                 throw new RouteConflictException("Enter just the final part of the URL.");
+            }
+
             var mode = reviewed != null ? SlugMode.Manual :
                 insert || policy.Regenerate(model) ? SlugMode.Generate : SlugMode.Preserve;
             var prefix = policy.Scope.Prefix + "/";

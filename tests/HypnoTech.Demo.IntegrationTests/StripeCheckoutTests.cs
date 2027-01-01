@@ -13,6 +13,7 @@ using HtmlAgilityPack;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Frontend.HostedServices;
 using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;

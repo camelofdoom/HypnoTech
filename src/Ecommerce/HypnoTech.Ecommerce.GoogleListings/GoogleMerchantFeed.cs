@@ -36,24 +36,31 @@ public static class GoogleMerchantFeed
         {
             xml.Add(Field("item_group_id", product.GroupId), Field("item_group_title", product.Title));
             foreach (var axis in product.VariesBy)
+            {
                 xml.Add(new XElement(G + "variant_option", Field("name", axis),
                     Field("value", axis == "size" ? item.Size : item.Colour)));
+            }
         }
         if (row.OnSale)
         {
             xml.Add(Field("sale_price", Price(quote.CurrentPrice.Value)));
             if (quote.SaleStartsAt is { } start && quote.SaleEndsAt is { } end)
+            {
                 xml.Add(Field("sale_price_effective_date", $"{Timestamp(start)}/{Timestamp(end)}"));
+            }
         }
         foreach (var rate in row.Shipping.Where(r => !r.Market.AccountShipping))
         {
             var shipping = new XElement(G + "shipping", Field("country", rate.Market.Country),
                 Field("service", rate.Market.Service), Field("price", Price(rate.Cost)));
             if (rate.Market.Days is { } days)
+            {
                 shipping.Add(new XElement(G + "min_handling_time", days.MinHandling),
                     new XElement(G + "max_handling_time", days.MaxHandling),
                     new XElement(G + "min_transit_time", days.MinTransit),
                     new XElement(G + "max_transit_time", days.MaxTransit));
+            }
+
             xml.Add(shipping);
         }
         return xml;

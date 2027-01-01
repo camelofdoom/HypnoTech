@@ -420,7 +420,7 @@ A custom order repository must implement `TryCancelOrderAsync` to count cancella
 only when its atomic update changes a pending order. The default implementation
 calls the existing cancellation method and reports no confirmed transition.
 
-Filter the application log by `HypnoTech.Ecommerce.Frontend.Services.CheckoutMetrics`
+Filter the application log by `HypnoTech.Ecommerce.Frontend.HostedServices.CheckoutMetrics`
 and sum fields separately for Test and Live across instances. The built-in MongoDB
 warning sink excludes Information entries. Keep this category in a local log sink.
 The counters contain no request, visitor, product or order identifiers. They

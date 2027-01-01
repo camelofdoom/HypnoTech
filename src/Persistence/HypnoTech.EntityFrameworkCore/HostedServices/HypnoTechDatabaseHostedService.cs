@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
-namespace HypnoTech.EntityFrameworkCore
+namespace HypnoTech.EntityFrameworkCore.HostedServices
 {
     internal sealed class HypnoTechDatabaseHostedService<TContext> : IHostedService
         where TContext : DbContext

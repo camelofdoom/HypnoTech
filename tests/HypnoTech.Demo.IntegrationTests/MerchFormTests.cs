@@ -36,8 +36,15 @@ public sealed class MerchFormTests : IDisposable
         FileUploadFolderCache.Mappings = _folders;
         FormClassMapping.Maps.Remove(typeof(MerchItem));
         FormClassMapping.Maps.Remove(typeof(MerchCategoryType));
-        if (_previousProduct != null) FormClassMapping.RegisterClassMapping(_previousProduct);
-        if (_previousCategory != null) FormClassMapping.RegisterClassMapping(_previousCategory);
+        if (_previousProduct != null)
+        {
+            FormClassMapping.RegisterClassMapping(_previousProduct);
+        }
+
+        if (_previousCategory != null)
+        {
+            FormClassMapping.RegisterClassMapping(_previousCategory);
+        }
     }
 
     [Fact]

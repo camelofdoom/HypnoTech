@@ -128,7 +128,10 @@ internal static class SeoChecks
         {
             var part = XElement.Parse(await client.GetStringAsync(new Uri(url.Value).PathAndQuery, token));
             var entry = part.Elements(ns + "url").SingleOrDefault(x => new Uri(x.Element(ns + "loc").Value).AbsolutePath == path);
-            if (entry != null) return entry;
+            if (entry != null)
+            {
+                return entry;
+            }
         }
         return null;
     }

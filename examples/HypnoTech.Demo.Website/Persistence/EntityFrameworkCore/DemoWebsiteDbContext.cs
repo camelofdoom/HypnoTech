@@ -6,7 +6,7 @@ using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Media.Dal.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-namespace HypnoTech.Demo.Website.Persistence;
+namespace HypnoTech.Demo.Website.Persistence.EntityFrameworkCore;
 
 public abstract class DemoWebsiteDbContext : DbContext
 {

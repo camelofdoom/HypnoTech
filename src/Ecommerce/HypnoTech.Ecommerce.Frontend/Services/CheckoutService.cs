@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using HypnoTech.Ecommerce.Frontend.HostedServices;
 using Microsoft.Extensions.Options;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Emails;

@@ -1,8 +1,9 @@
 using System;
+using HypnoTech.Demo.Website.Persistence.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace HypnoTech.Demo.Website.Persistence;
+namespace HypnoTech.Demo.Website.Persistence.PostgreSql;
 
 public sealed class PostgreSqlDemoWebsiteDbContext : DemoWebsiteDbContext
 {

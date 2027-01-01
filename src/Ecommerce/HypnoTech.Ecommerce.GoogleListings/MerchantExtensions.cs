@@ -17,16 +17,23 @@ public static class MerchantExtensions
         if (string.IsNullOrWhiteSpace(options.Seller) || options.ProductPath == null ||
             options.Markets.Count == 0 || !MerchantProjection.ValidText(options.Seller, options.ReturnPolicyLabel) ||
             options.ReturnPolicyLabel?.Length > 20)
+        {
             throw new ArgumentException("Configure a seller, product routes, markets and a valid optional returns label.");
+        }
+
         if (options.FeedPath != null && (!LocalPath(options.FeedPath) || !LocalPath(options.ShopPath)))
+        {
             throw new ArgumentException("The feed and shop must use local paths.");
+        }
 
         if (options.Markets.Select(m => m.Country).Distinct().Count() != options.Markets.Count ||
             options.Markets.Any(m => m.Country?.Length != 2 || !m.Country.All(char.IsAsciiLetterUpper) ||
                 !MerchantProjection.ValidText(m.Service) ||
                 m.Days is { } d && (d.MinHandling < 0 || d.MinTransit < 0 ||
                     d.MaxHandling < d.MinHandling || d.MaxTransit < d.MinTransit)))
+        {
             throw new ArgumentException("Configure unique two-letter markets and valid delivery ranges.");
+        }
 
         services.AddSingleton(options);
         services.AddScoped<MerchantCatalogue>();
@@ -39,7 +46,10 @@ public static class MerchantExtensions
     public static IApplicationBuilder UseGoogleMerchantFeed(this IApplicationBuilder app)
     {
         var options = app.ApplicationServices.GetRequiredService<MerchantOptions>();
-        if (options.FeedPath == null) return app;
+        if (options.FeedPath == null)
+        {
+            return app;
+        }
 
         return app.Use(async (context, next) =>
         {
@@ -66,7 +76,10 @@ public static class MerchantExtensions
             }
 
             response.ContentType = "application/xml; charset=utf-8";
-            if (HttpMethods.IsHead(request.Method)) return;
+            if (HttpMethods.IsHead(request.Method))
+            {
+                return;
+            }
 
             var urls = context.RequestServices.GetRequiredService<PublicUrls>();
             var report = await catalogue.ReviewAsync(DateTimeOffset.UtcNow, context.RequestAborted);

@@ -1,5 +1,6 @@
 using System;
 using HypnoTech.Common.Emails;
+using HypnoTech.Ecommerce.Frontend.HostedServices;
 using HypnoTech.Ecommerce.Frontend.Models;
 using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
