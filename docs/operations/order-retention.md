@@ -1,6 +1,6 @@
 # Order retention
 
-Introduced in [1.4.0-rc.1](../releases/v1.4.0-rc.1.md). Cleanup is off by default. Each host
+Introduced in [1.4.0](../releases/v1.4.0.md). Cleanup is off by default. Each host
 uses its configured ecommerce database. Use separate databases for isolated shops.
 
 ## Start with a preview
