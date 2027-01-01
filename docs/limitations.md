@@ -1,6 +1,6 @@
 # Known limitations
 
-The following limits apply to [HypnoTech 1.3.0](releases/v1.3.0.md).
+The following limits apply to [HypnoTech 1.3.1](releases/v1.3.1.md).
 
 ## Discovery and analytics in 1.3
 
@@ -11,6 +11,9 @@ The following limits apply to [HypnoTech 1.3.0](releases/v1.3.0.md).
 - Browser conversions can miss customers who never return. Concurrent Stripe
   returns with the original pending cookie can double count. Use paid orders
   for revenue and fulfilment. See [event timing](frontend-integration.md#optional-browser-events).
+- [Server checkout totals](frontend-integration.md#optional-server-side-stripe-checkout-counts)
+  count requests and Stripe order transitions. They cannot measure individual
+  journeys or abandoned browser baskets. A crash can lose unflushed counts.
 
 ## Persistence
 

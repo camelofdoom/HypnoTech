@@ -57,9 +57,23 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
+## Upgrading from 1.3.0 to 1.3.1
+
+Update all HypnoTech references together. [1.3.1](releases/v1.3.1.md) keeps the
+1.3.0 schemas, routes, browser events and existing service constructors. The
+[checkout counters](frontend-integration.md#optional-server-side-stripe-checkout-counts)
+are off unless the website sets `Ecommerce:LogCheckoutMetrics` before startup.
+Disable the setting and restart to stop logging. Rolling back to 1.3.0 requires
+no data changes.
+
+The MongoDB and EF Core order repositories now return whether the pending order
+was cancelled through `TryCancelOrderAsync`. The existing `CancelOrderAsync`
+continues to work. A custom implementation that relies on the default interface
+method still cancels orders but contributes no cancellation counts.
+
 ## Upgrading from 1.2 to 1.3
 
-Test [HypnoTech 1.3.0](releases/v1.3.0.md) against a disposable copy of
+Test [HypnoTech 1.3.1](releases/v1.3.1.md) against a disposable copy of
 your data. Pin all modules in Admin, Website and any import tools to the same version.
 Back up the catalogue and audit public URLs before enabling new fields or route policies.
 
