@@ -16,6 +16,10 @@ public abstract class CommonRepositoryProviderContractTests
     protected abstract IEnumerable<ICommonRepositoryContractContext> CreateContractContexts();
 
     [Fact]
+    public Task Mailing_lists_isolate_checkout_consent_and_unsubscribes() =>
+        ForEachContextAsync(context => MailingListChecks.VerifyAsync(context.MailingLists, TestContext.Current.CancellationToken));
+
+    [Fact]
     public Task Routes_reserve_aliases_across_concurrent_writes_and_failed_saves() =>
         ForEachContextAsync(async context =>
         {

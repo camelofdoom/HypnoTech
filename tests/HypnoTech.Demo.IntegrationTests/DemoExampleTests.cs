@@ -15,6 +15,7 @@ using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -77,6 +78,11 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
                 .Build();
 
             await host.StartAsync(cancellationToken);
+            var actions = host.Services.GetRequiredService<IActionDescriptorCollectionProvider>();
+            Assert.DoesNotContain(actions.ActionDescriptors.Items,
+                action => action.RouteValues["controller"] == "MailingLists");
+            Assert.DoesNotContain(host.Services.GetRequiredService<IOptions<Cms.CmsOptions>>().Value.SettingsPages ?? [],
+                link => link.Role == "mailinglists");
             await host.StopAsync(cancellationToken);
 
             var database = new MongoClient($"mongodb://{_mongo.Host}:{_mongo.Port}")
@@ -159,6 +165,11 @@ public sealed class DemoExampleTests : IClassFixture<DemoMongoFixture>
             {
                 BaseAddress = new Uri(websiteAddress.Replace("127.0.0.1", "localhost", StringComparison.Ordinal))
             };
+
+            using (var response = await client.GetAsync("/mailing-list/unsubscribe", cancellationToken))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            }
 
             using (var scope = websiteHost.Services.CreateScope())
             {

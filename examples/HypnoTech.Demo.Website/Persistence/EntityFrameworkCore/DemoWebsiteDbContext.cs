@@ -20,6 +20,7 @@ public abstract class DemoWebsiteDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.AddHypnoTechCommonModel();
         modelBuilder.AddHypnoTechPublicRoutes();
+        modelBuilder.AddHypnoTechMailingLists();
         modelBuilder.AddHypnoTechEcommerceModel();
         modelBuilder.AddHypnoTechMediaModel();
         modelBuilder.Entity<Article>().Property(article => article.Seo)

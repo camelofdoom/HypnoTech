@@ -29,6 +29,8 @@ namespace HypnoTech.Common.Extensions
                     if (key is "Path" or "RequestPath" or "RequestUri" or "RequestUrl" or "Uri" or "Url")
                     {
                         if (text.Contains('?') || text.Contains("/checkout", StringComparison.OrdinalIgnoreCase) ||
+                            text.Contains("/mailing-list/", StringComparison.OrdinalIgnoreCase) ||
+                            text.Contains("/settings/mailinglists", StringComparison.OrdinalIgnoreCase) ||
                             text.Contains("/settings/order", StringComparison.OrdinalIgnoreCase) ||
                             text.Contains("/settings/codes", StringComparison.OrdinalIgnoreCase))
                         {
