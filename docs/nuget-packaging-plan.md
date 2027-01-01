@@ -30,13 +30,13 @@ After [consumer acceptance](seo-and-discoverability-plan.md#delivery-compatibili
 merge the branch into `main`. Remove `VersionSuffix` for the stable version
 and prepare the stable notes using the [release procedure](../.agents/skills/release-engine/SKILL.md).
 Verify CI and CodeQL on the final `main` commit before tagging it and publishing
-the stable GitHub Release.
+the stable GitHub Release. See the [1.3.0 release notes](releases/v1.3.0.md).
 
 ## Verify publication
 
 The workflow checks the package metadata and notices, publishes to the repository
 owner's NuGet feed, then restores every exact version into an empty cache and
-checks the source commit. For RC1, confirm all 29 packages match the tagged SHA.
+checks the source commit. For 1.3.0, confirm all 29 packages match the tagged SHA.
 
 The existing 1.1 packages remain under `camelofcode`. Check the new
 `HypnoTech.Ecommerce.GoogleListings` package's repository link and
@@ -46,11 +46,11 @@ application's credentials as well as the publishing workflow's token.
 
 ## Backfill or retry a published tag
 
-To retry RC1 after publishing the prerelease, run the workflow from `main`
+To retry 1.3.0 after publication, run the workflow from `main`
 with the existing tag as input.
 
 ```sh
-gh workflow run packages.yml --repo camelofdoom/HypnoTech --ref main -f tag=v1.3.0-rc.1
+gh workflow run packages.yml --repo camelofdoom/HypnoTech --ref main -f tag=v1.3.0
 ```
 
 The workflow requires a published GitHub Release for the tag. A retry skips versions

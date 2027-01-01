@@ -1,8 +1,8 @@
 # HypnoTech v1.3 SEO and discoverability enhancement plan
 
-**Status — [v1.3 release candidate 1](releases/v1.3.0-rc.1.md).** Phases 1–6 are implemented in the engine and Lantern House. Stable package publication and site adoption remain separate steps. The last stable baseline is [HypnoTech 1.2.0](releases/v1.2.0.md).
+**Status — [HypnoTech 1.3.0](releases/v1.3.0.md).** Phases 1–6 are complete in the engine and Lantern House. Site owners choose which features to enable.
 
-**Release order** — verify the [candidate packages](nuget-packaging-plan.md) from the v1.3 branch and test consumer compatibility in isolation. After acceptance, prepare the stable 1.3.0 release from verified `main`. Keep the existing site and analytics integration unchanged during assessment.
+**Site rollout** — pin all [runtime packages](nuget-packaging-plan.md#restore-packages) to `1.3.0` and follow the [upgrade and rollback guide](compatibility.md#upgrading-from-12-to-13). Verify each host and any existing analytics integration in a test environment before deployment.
 
 ## What to build first
 

@@ -21,15 +21,16 @@ models, rendering, or data-access design.
 
 ## Status
 
-[1.2.0](docs/releases/v1.2.0.md) is the stable release. It adds embedded
-Stripe Checkout, promotions and regional tracked delivery alongside PayPal v1.
-Try the [Stripe sandbox checkout](examples/README.md#try-stripe-in-the-sandbox)
-and [promotion editor](examples/README.md#promotions) in Lantern House.
+[HypnoTech 1.3.0](docs/releases/v1.3.0.md) is the stable release. It adds shared
+page metadata, stable public URLs, catalogue offers, Google listings, optional
+CMS search controls and browser events. Review the
+[upgrade steps](docs/compatibility.md#upgrading-from-12-to-13) before starting
+Admin or Website.
 
-[1.3.0-rc.1](docs/releases/v1.3.0-rc.1.md) is for testing shared page metadata,
-stable public URLs, catalogue offers, Google listings, optional CMS search controls
-and browser events. Review the [upgrade steps](docs/compatibility.md#upgrading-from-12-to-13)
-before using the candidate in a test environment.
+[1.2.0](docs/releases/v1.2.0.md) introduced embedded Stripe Checkout, promotions
+and regional tracked delivery alongside PayPal v1. Try the
+[Stripe sandbox checkout](examples/README.md#try-stripe-in-the-sandbox)
+and [promotion editor](examples/README.md#promotions) in Lantern House.
 
 When upgrading from 1.1, switch to the [camelofdoom NuGet feed](docs/nuget-packaging-plan.md#restore-packages)
 and review the [database changes](docs/compatibility.md#payment-provider-configuration)

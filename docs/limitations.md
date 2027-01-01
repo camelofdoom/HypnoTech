@@ -1,7 +1,6 @@
 # Known limitations
 
-[HypnoTech 1.2.0](releases/v1.2.0.md) remains stable. The following candidate
-limits apply to [1.3.0-rc.1](releases/v1.3.0-rc.1.md).
+The following limits apply to [HypnoTech 1.3.0](releases/v1.3.0.md).
 
 ## Discovery and analytics in 1.3
 
