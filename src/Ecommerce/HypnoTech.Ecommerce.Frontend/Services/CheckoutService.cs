@@ -31,6 +31,19 @@ namespace HypnoTech.Ecommerce.Frontend.Services
         private readonly PendingStripeCheckout _pending;
 
         private readonly CatalogueOptions _catalogue = new();
+        private readonly CheckoutMetrics _metrics;
+
+        public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
+            IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
+            IOrderRepository orderRepository, IEmailService emailService,
+            IDownloadCodeRepository downloadCodeRepository, IConfigAdminRepository config,
+            IStripeService stripeService, CheckoutConfiguration checkoutConfiguration, IPromotionService promotions,
+            PendingStripeCheckout pending, IOptions<CatalogueOptions> catalogue, CheckoutMetrics metrics)
+            : this(merchRepository, countryRepository, postageProfileRepository, payPalService, orderRepository,
+                emailService, downloadCodeRepository, config, stripeService, checkoutConfiguration, promotions, pending, catalogue)
+        {
+            _metrics = metrics;
+        }
 
         public CheckoutService(IMerchRepository merchRepository, ICountryRepository countryRepository,
             IPostageProfileRepository postageProfileRepository, IPayPalService payPalService,
@@ -102,7 +115,12 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             var stripeEnabled = _stripeService != null && CheckoutConfiguration.StripeEnabled(config?.Stripe);
             var retry = stripeEnabled && _pending?.IsSession(retrySessionId) == true
                 ? await _pending.GetOrderAsync(cancellationToken) : null;
-            return new CheckoutViewModel(await _countryRepository.GetCountriesAsync(cancellationToken))
+            var countries = await _countryRepository.GetCountriesAsync(cancellationToken);
+            if (stripeEnabled)
+            {
+                _metrics?.Count(config.Stripe.IsProduction, CheckoutMetrics.Outcome.PageRequest);
+            }
+            return new CheckoutViewModel(countries)
             {
                 PaypalEnabled = CheckoutConfiguration.PaypalEnabled(config?.Paypal),
                 StripeEnabled = stripeEnabled,
@@ -240,6 +258,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 StripeCreateResponse.Invalid, cancellationToken);
             if (payment.Status == "SUCCESS" && payment.Order != null)
             {
+                _metrics?.Count(stripe.IsProduction, CheckoutMetrics.Outcome.Started);
                 _pending?.Remember(payment.Order.PaymentId, fingerprint, details.GetLimitedPromotionIds());
             }
             else if (previous != null)
@@ -294,7 +313,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             var result = await _stripeService.ProcessWebhookAsync(body, signature, config.Stripe, cancellationToken);
             if (result.Completion != null)
             {
-                await CompleteOrderAsync(result.Completion, config.Email, cancellationToken);
+                await CompleteOrderAsync(result.Completion, config.Email, config.Stripe?.IsProduction, cancellationToken);
             }
             return result.Accepted;
         }
@@ -365,19 +384,25 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             if (payPalResponse.Status == "SUCCESS")
             {
                 (payPalResponse.Order, payPalResponse.OrderCompleted) = await CompleteOrderAsync(
-                    payPalResponse.ToPaymentCompletion(), emailConfig, cancellationToken);
+                    payPalResponse.ToPaymentCompletion(), emailConfig, null, cancellationToken);
             }
 
             return payPalResponse;
         }
 
         private async Task<(Order Order, bool Completed)> CompleteOrderAsync(
-            PaymentCompletion completion, EmailConfig emailConfig, CancellationToken cancellationToken)
+            PaymentCompletion completion, EmailConfig emailConfig, bool? stripeLive, CancellationToken cancellationToken)
         {
             var order = await _orderRepository.CompleteOrderAsync(completion, cancellationToken);
             if (order == null)
             {
                 return (await _orderRepository.GetOrderAsync(completion.PaymentId, cancellationToken), false);
+            }
+
+            // A fulfilment or email error cannot undo a successful payment.
+            if (stripeLive is bool live)
+            {
+                _metrics?.Count(live, CheckoutMetrics.Outcome.Paid);
             }
 
             if (!string.IsNullOrEmpty(order.EmailAddress))
