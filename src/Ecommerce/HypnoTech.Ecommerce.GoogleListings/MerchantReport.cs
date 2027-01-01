@@ -45,17 +45,36 @@ public sealed record MerchantReport(IReadOnlyList<MerchantProduct> Products, IRe
                 continue;
             }
 
-            if (old.Id != row.Id) yield return Change($"Offer ID changed from {old.Id} to {row.Id}");
-            if (old.GroupId != row.GroupId) yield return Change($"Group ID changed from {old.GroupId} to {row.GroupId}");
+            if (old.Id != row.Id)
+            {
+                yield return Change($"Offer ID changed from {old.Id} to {row.Id}");
+            }
+
+            if (old.GroupId != row.GroupId)
+            {
+                yield return Change($"Group ID changed from {old.GroupId} to {row.GroupId}");
+            }
+
             if (old.Price != row.Price || old.CurrentPrice != row.CurrentPrice)
+            {
                 yield return Change("Regular or current price changed");
-            if (old.Available != row.Available) yield return Change("Availability changed");
+            }
+
+            if (old.Available != row.Available)
+            {
+                yield return Change("Availability changed");
+            }
+
             if (old.Shipping.Count != row.Shipping.Count || old.Shipping.Any(rate =>
                 !row.Shipping.TryGetValue(rate.Key, out var amount) || amount != rate.Value))
+            {
                 yield return Change("Shipping changed");
+            }
         }
 
         foreach (var row in current.Values)
+        {
             yield return new(row.ProductId, row.OptionId, "New offer");
+        }
     }
 }

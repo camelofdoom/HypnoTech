@@ -2,13 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using HypnoTech.Cms.Contracts.Dtos.Request;
+using HypnoTech.Cms.FlashMessages;
 using HypnoTech.Cms.Forms;
 using HypnoTech.Cms.Models;
 using HypnoTech.Cms.Services.Interfaces;
 using HypnoTech.Common.Dal.Routing;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Vereyon.Web;
 
 namespace HypnoTech.Cms.Mvc.Controllers
 {
@@ -235,7 +235,11 @@ namespace HypnoTech.Cms.Mvc.Controllers
 
         private IActionResult Preview(Form form, bool allowed)
         {
-            if (!allowed || form.Seo == null) return NotFound();
+            if (!allowed || form.Seo == null)
+            {
+                return NotFound();
+            }
+
             return Json(new { preview = form.Seo.Preview, error = form.Seo.Error });
         }
 

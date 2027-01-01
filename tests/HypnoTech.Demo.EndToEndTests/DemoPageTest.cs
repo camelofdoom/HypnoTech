@@ -20,8 +20,9 @@ public abstract class DemoPageTest
     protected Task RunJourneyAsync(
         string testName,
         Func<IPage, Task> journey,
-        ViewportSize viewport = null) =>
-        RunJourneyInternalAsync(testName, journey, viewport);
+        ViewportSize viewport = null,
+        bool captureDomSnapshots = true) =>
+        RunJourneyInternalAsync(testName, journey, viewport, captureDomSnapshots);
 
     protected async Task LoginAsync(IPage page)
     {
@@ -35,7 +36,8 @@ public abstract class DemoPageTest
     private async Task RunJourneyInternalAsync(
         string testName,
         Func<IPage, Task> journey,
-        ViewportSize viewport)
+        ViewportSize viewport,
+        bool captureDomSnapshots)
     {
         Fixture.ClearArtifactDirectory(testName);
         var errors = new List<string>();
@@ -58,7 +60,7 @@ public abstract class DemoPageTest
         {
             Title = $"{Fixture.BrowserName}: {testName}",
             Screenshots = true,
-            Snapshots = true,
+            Snapshots = captureDomSnapshots,
             Sources = true
         });
 

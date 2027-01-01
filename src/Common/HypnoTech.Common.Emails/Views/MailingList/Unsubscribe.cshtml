@@ -1,0 +1,26 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model HypnoTech.Common.Emails.MailingLists.UnsubscribeViewModel
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mailing list</title>
+</head>
+<body>
+    <main>
+        <h1>Mailing list</h1>
+        @if (Model.Unsubscribed)
+        {
+            <p>You have been unsubscribed.</p>
+        }
+        else
+        {
+            @await Html.PartialAsync("/Views/MailingList/_UnsubscribeForm.cshtml", Model)
+        }
+    </main>
+</body>
+</html>

@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace HypnoTech.Ecommerce.Frontend.Services;
+namespace HypnoTech.Ecommerce.Frontend.HostedServices;
 
 // Flush counts outside request scopes so logs cannot inherit request identifiers or URLs.
 public sealed class CheckoutMetrics(ILogger<CheckoutMetrics> logger) : BackgroundService
@@ -54,7 +54,10 @@ public sealed class CheckoutMetrics(ILogger<CheckoutMetrics> logger) : Backgroun
             var expired = Take(Outcome.Expired);
             var early = Take(Outcome.ClosedEarly);
             var failed = Take(Outcome.Failed);
-            if (requests + started + paid + expired + early + failed == 0) return;
+            if (requests + started + paid + expired + early + failed == 0)
+            {
+                return;
+            }
 
             logger.LogInformation("Stripe checkout {Mode}: requests {Requests}, started {Started}, paid {Paid}, expired {Expired}, closed early {ClosedEarly}, failed {Failed}",
                 mode, requests, started, paid, expired, early, failed);

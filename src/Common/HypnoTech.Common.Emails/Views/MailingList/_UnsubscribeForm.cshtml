@@ -1,0 +1,6 @@
+@model HypnoTech.Common.Emails.MailingLists.UnsubscribeViewModel
+<form method="post" action="/mailing-list/unsubscribe">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="token" value="@Model.Token" />
+    <button type="submit">Unsubscribe</button>
+</form>

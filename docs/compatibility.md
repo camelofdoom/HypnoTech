@@ -57,6 +57,42 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
+## Upgrading from 1.3 to 1.4
+
+Rebuild consumers and update any direct references to these public types.
+The old namespaces have no forwarding aliases.
+
+| Type or usage | Previous namespace | New namespace |
+| --- | --- | --- |
+| `CheckoutMetrics` and its logger category prefix | `HypnoTech.Ecommerce.Frontend.Services` | `HypnoTech.Ecommerce.Frontend.HostedServices` |
+| `IFlashMessage`, `FlashTagHelper` and the `AddFlashMessage()` extension | `Vereyon.Web` | `HypnoTech.Cms.FlashMessages` |
+
+Keep the existing `Services` import where other checkout services still use it.
+Update log filters to the [new category](frontend-integration.md#optional-server-side-stripe-checkout-counts).
+HypnoTech implements flash messages locally. No Vereyon package is required.
+The demo persistence types now use their provider folders as namespace suffixes.
+
+Pin all modules to [1.4.0-rc.2](releases/v1.4.0-rc.2.md) during testing.
+From RC1, rebuild both hosts. No new migrations, URL changes or email
+resends are needed. The [unsubscribe view](operations/mailing-list.md#unsubscribe-page)
+is now compiled into `HypnoTech.Common.Emails`. Existing opt-in endpoint
+registration still works without a host view.
+
+When upgrading from 1.3, update the checkout JavaScript with the server. Retention, mailing list
+management and checkout signup each need explicit registration.
+
+- **EF Core** ecommerce hosts need the nullable [retention fields](operations/order-retention.md)
+  and checkout consent column before upgrading either host, even with both
+  features off. Add the subscriber table only when using [mailing lists](operations/mailing-list.md).
+- **MongoDB** uses optional fields and a separate subscriber collection.
+  Upgrade all readers together. There is no automatic backfill.
+- **Rollback** requires checking reader compatibility before reverting either
+  host. Keep unsubscribe links working and preserve the subscriber collection.
+  Cleanup can permanently remove data. Rehearse on a disposable copy first.
+
+See the [hosted service index](architecture.md#hosted-services) for startup
+tasks and recurring jobs.
+
 ## Upgrading from 1.3.0 to 1.3.1
 
 Update all HypnoTech references together. [1.3.1](releases/v1.3.1.md) keeps the

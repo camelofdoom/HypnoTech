@@ -33,7 +33,10 @@ public sealed class MerchantCatalogue(IMerchRepository repository, ICatalogueQuo
     public async Task<MerchantPage> PageAsync(HttpRequest request, MerchItem product, DateTimeOffset at,
         CancellationToken cancellationToken = default)
     {
-        if (!options.PublishMarkup || !CanPublish(request)) return null;
+        if (!options.PublishMarkup || !CanPublish(request))
+        {
+            return null;
+        }
 
         var (report, prices) = await BuildAsync([product], at, cancellationToken);
         var result = report.Products.SingleOrDefault();
@@ -45,7 +48,9 @@ public sealed class MerchantCatalogue(IMerchRepository repository, ICatalogueQuo
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!shop.Value.Enabled || !options.StoreOpen())
+        {
             return new([], [new(null, null, "Store disabled")]);
+        }
 
         var products = await repository.GetMerchFlattenedAsync(cancellationToken);
         return (await BuildAsync(products, at, cancellationToken)).Report;
@@ -69,14 +74,21 @@ public sealed class MerchantCatalogue(IMerchRepository repository, ICatalogueQuo
             }
             eligible.Add(product);
             foreach (var id in (product.Options ?? []).Select(o => o.Id).DefaultIfEmpty())
+            {
                 units.Add(new() { MerchId = product.Id, OptionId = id });
+            }
         }
-        if (units.Count == 0) return (new([], issues), []);
+        if (units.Count == 0)
+        {
+            return (new([], issues), []);
+        }
 
         // One independent batch per country. Never combine different prices into a single offer.
         var batches = new List<IReadOnlyList<CatalogueQuote>>();
         foreach (var market in options.Markets)
+        {
             batches.Add(await quotes.QuoteProductsAsync(eligible, units, market.Country, at, token));
+        }
 
         var rows = new List<MerchantOffer>();
         var projection = new MerchantProjection(options, urls, links, issues);
@@ -84,7 +96,10 @@ public sealed class MerchantCatalogue(IMerchRepository repository, ICatalogueQuo
         {
             token.ThrowIfCancellationRequested();
             var row = projection.Offer(units[i], batches.Select(batch => batch[i]).ToArray());
-            if (row != null) rows.Add(row);
+            if (row != null)
+            {
+                rows.Add(row);
+            }
         }
         return (new(projection.Products(rows), issues), batches[0].Select(q => q.PriceLine).ToArray());
     }

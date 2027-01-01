@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HypnoTech.Cms.FlashMessages;
 using HypnoTech.Common.Security;
 using HypnoTech.Ecommerce.Areas.Settings.Models;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
 using Microsoft.AspNetCore.Mvc;
-using Vereyon.Web;
 
 namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
 {

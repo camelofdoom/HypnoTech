@@ -1,9 +1,9 @@
 using HypnoTech.Cms.Areas.Settings.ViewModels;
+using HypnoTech.Cms.FlashMessages;
 using HypnoTech.Common;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Security;
 using Microsoft.AspNetCore.Mvc;
-using Vereyon.Web;
 using System.Threading.Tasks;
 
 namespace HypnoTech.Cms.Areas.Settings.Controllers

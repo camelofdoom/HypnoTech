@@ -1,0 +1,60 @@
+@model HypnoTech.Cms.Areas.Settings.ViewModels.MailingListViewModel
+@{
+    Layout = "_SettingsLayout";
+    ViewData["Title"] = "Mailing list";
+}
+<div class="container">
+    <h1>Mailing list</h1>
+    @if (TempData["MailingListResult"] is string result)
+    {
+        <div class="alert alert-info" role="status">@result</div>
+    }
+    <p>@Model.Count subscribers</p>
+    <a class="btn btn-primary mb-3" href="/Settings/MailingLists/Compose">Write an update</a>
+    <form method="post" action="/Settings/MailingLists/Export" class="float-right">
+        @Html.AntiForgeryToken()
+        <button class="btn btn-outline-primary" type="submit">Export all emails as CSV</button>
+    </form>
+    <form method="post" action="/Settings/MailingLists/Search" class="form-inline mb-3">
+        @Html.AntiForgeryToken()
+        <label for="search">Email</label>
+        <input class="form-control mx-2" id="search" name="search" value="@Model.Search" maxlength="254" />
+        <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+    <table class="table table-striped">
+        <thead><tr><th>Email</th><th>Opted in at checkout (UTC)</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var row in Model.Rows)
+        {
+            <tr>
+                <td>@row.Email</td>
+                <td>
+                    <details>
+                        <summary>@row.ConsentedAtUtc.ToString("dd MMM yyyy HH:mm")</summary>
+                        @row.ConsentText
+                    </details>
+                </td>
+                <td>
+                    <form method="post" action="/Settings/MailingLists/Unsubscribe">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="token" value="@row.UnsubscribeToken" />
+                        <button class="btn btn-outline-danger btn-sm" type="submit">Unsubscribe</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <form method="post" action="/Settings/MailingLists/Search">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="search" value="@Model.Search" />
+        @if (Model.Page > 1)
+        {
+            <button class="btn btn-outline-secondary" name="page" value="@(Model.Page - 1)">Previous</button>
+        }
+        @if (Model.HasNext)
+        {
+            <button class="btn btn-outline-secondary" name="page" value="@(Model.Page + 1)">Next</button>
+        }
+    </form>
+</div>

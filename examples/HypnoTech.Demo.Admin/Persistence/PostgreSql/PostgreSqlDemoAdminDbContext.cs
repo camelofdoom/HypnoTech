@@ -1,8 +1,9 @@
 using System;
+using HypnoTech.Demo.Admin.Persistence.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace HypnoTech.Demo.Admin.Persistence;
+namespace HypnoTech.Demo.Admin.Persistence.PostgreSql;
 
 public sealed class PostgreSqlDemoAdminDbContext : DemoAdminDbContext
 {

@@ -37,9 +37,17 @@ namespace HypnoTech.Ecommerce.Frontend.TagHelpers
             // A query string or a PayPal cookie alone cannot establish a cancellation.
             try
             {
-                if (ViewContext.TempData.Peek("PaymentId") as string != id) return false;
+                if (ViewContext.TempData.Peek("PaymentId") as string != id)
+                {
+                    return false;
+                }
+
                 var order = await orders.GetOrderAsync(id, ViewContext.HttpContext.RequestAborted);
-                if (order?.Status != "CANCELLED") return false;
+                if (order?.Status != "CANCELLED")
+                {
+                    return false;
+                }
+
                 ViewContext.TempData.Remove("PaymentId");
                 return true;
             }

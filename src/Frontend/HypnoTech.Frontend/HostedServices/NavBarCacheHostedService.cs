@@ -2,10 +2,11 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Common.Dal.Repositories;
+using HypnoTech.Frontend.Caching;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace HypnoTech.Frontend.Caching
+namespace HypnoTech.Frontend.HostedServices
 {
     internal sealed class NavBarCacheHostedService : IHostedService
     {

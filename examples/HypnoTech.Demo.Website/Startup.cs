@@ -1,9 +1,14 @@
 using System;
+using HypnoTech.Common.Emails;
+using HypnoTech.Common.Emails.MailingLists;
 using HypnoTech.Common.Dal.EntityFrameworkCore;
 using HypnoTech.Common.Dal.MongoDb;
 using HypnoTech.Demo.Models;
 using HypnoTech.Demo.Website.Dal;
-using HypnoTech.Demo.Website.Persistence;
+using HypnoTech.Demo.Website.Persistence.EntityFrameworkCore;
+using HypnoTech.Demo.Website.Persistence.MongoDb;
+using HypnoTech.Demo.Website.Persistence.PostgreSql;
+using HypnoTech.Demo.Website.Persistence.SqlServer;
 using HypnoTech.Demo.Website.Services;
 using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Ecommerce.Dal.MongoDb;
@@ -58,6 +63,12 @@ public sealed class Startup
         services.AddEcommerce(Configuration, catalogue => catalogue
             .WithDefaultBrand("Lantern House")
             .WithDefaultCondition(ProductCondition.New));
+        if (Configuration["Demo:MailingListOrigin"] is string origin)
+        {
+            services.AddMailingList("lantern", "news", new Uri(origin),
+                "Email me occasional release and artist news from Lantern House. I can unsubscribe at any time.");
+            services.AddCheckoutMailingList("/mailing-list/privacy");
+        }
         services.AddGoogleListings(options =>
         {
             options.Seller = "Lantern House";
@@ -148,7 +159,16 @@ public sealed class Startup
         });
 
         app.UseGoogleMerchantFeed();
-        app.ConfigureHypnoTech(Environment, Configuration);
+        app.ConfigureHypnoTech(Environment, Configuration, endpoints =>
+        {
+            if (Configuration["Demo:MailingListOrigin"] != null)
+            {
+                endpoints.MapMailingListUnsubscribe();
+                endpoints.MapGet("/mailing-list/privacy", () =>
+                    "The demo stores your email, opt-in time and checkbox wording after payment. " +
+                    "Use the unsubscribe link in an update to remove your entry.");
+            }
+        });
     }
 
 }

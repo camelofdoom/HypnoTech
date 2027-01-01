@@ -1,4 +1,5 @@
 using System;
+using HypnoTech.Cms.FlashMessages;
 using HypnoTech.Cms.Helpers;
 using HypnoTech.Cms.Mvc;
 using HypnoTech.Cms.Services;
@@ -18,7 +19,6 @@ using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Vereyon.Web;
 using HypnoTech.Common.Services;
 
 namespace HypnoTech.Cms.Startup

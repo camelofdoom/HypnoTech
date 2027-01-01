@@ -46,9 +46,10 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
 
         public async Task<IActionResult> Details(string id)
         {
-            return View(await _repository.GetOrderAsync(
+            var order = await _repository.GetOrderAsync(
                 id,
-                HttpContext.RequestAborted));
+                HttpContext.RequestAborted);
+            return order == null ? NotFound() : View(order);
         }
 
         [HttpPost]
@@ -59,6 +60,10 @@ namespace HypnoTech.Ecommerce.Areas.Settings.Controllers
                 id,
                 HttpContext.RequestAborted);
 
+            if (order == null)
+            {
+                return NotFound();
+            }
             if (!string.IsNullOrEmpty(order.EmailAddress))
             {
                 await _emailService.SendEmailAsync(

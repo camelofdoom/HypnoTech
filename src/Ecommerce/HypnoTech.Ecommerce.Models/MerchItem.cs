@@ -52,10 +52,26 @@ namespace HypnoTech.Ecommerce.Models
         public MerchItem WithDefaults(string brand, string condition, string availability, string merchantListing)
         {
             var copy = (MerchItem)MemberwiseClone();
-            if (string.IsNullOrWhiteSpace(Brand)) copy.Brand = brand;
-            if (string.IsNullOrWhiteSpace(Condition)) copy.Condition = condition;
-            if (string.IsNullOrEmpty(Availability)) copy.Availability = availability;
-            if (string.IsNullOrEmpty(MerchantListing)) copy.MerchantListing = merchantListing;
+            if (string.IsNullOrWhiteSpace(Brand))
+            {
+                copy.Brand = brand;
+            }
+
+            if (string.IsNullOrWhiteSpace(Condition))
+            {
+                copy.Condition = condition;
+            }
+
+            if (string.IsNullOrEmpty(Availability))
+            {
+                copy.Availability = availability;
+            }
+
+            if (string.IsNullOrEmpty(MerchantListing))
+            {
+                copy.MerchantListing = merchantListing;
+            }
+
             return copy;
         }
 

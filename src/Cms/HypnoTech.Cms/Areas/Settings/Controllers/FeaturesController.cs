@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using HypnoTech.Cms.Areas.Settings.ViewModels;
+using HypnoTech.Cms.FlashMessages;
 using HypnoTech.Cms.Services.Interfaces;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Common.Security;
 using Microsoft.AspNetCore.Mvc;
-using Vereyon.Web;
 using System.Threading.Tasks;
 
 namespace HypnoTech.Cms.Areas.Settings.Controllers

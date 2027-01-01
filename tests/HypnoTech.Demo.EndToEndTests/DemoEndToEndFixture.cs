@@ -14,7 +14,8 @@ using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Dal.Routing;
-using HypnoTech.Demo.Website.Persistence;
+using HypnoTech.Demo.Website.Persistence.PostgreSql;
+using HypnoTech.Demo.Website.Persistence.SqlServer;
 using HypnoTech.EntityFrameworkCore.PostgreSql;
 using HypnoTech.EntityFrameworkCore.SqlServer;
 using HypnoTech.MongoDb;
@@ -163,9 +164,14 @@ public sealed class DemoEndToEndFixture : IAsyncLifetime
         else
         {
             if (_postgreSql != null)
+            {
                 services.AddHypnoTechPostgreSql<PostgreSqlDemoWebsiteDbContext>(_postgreSql.GetConnectionString());
+            }
             else
+            {
                 services.AddHypnoTechSqlServer<SqlServerDemoWebsiteDbContext>(SqlServerConnectionString);
+            }
+
             services.AddTransient<IPublicRouteRepository, HypnoTech.Common.Dal.EntityFrameworkCore.PublicRouteRepository>();
         }
 
@@ -247,6 +253,11 @@ public sealed class DemoEndToEndFixture : IAsyncLifetime
         startInfo.Environment["ASPNETCORE_URLS"] = $"https://127.0.0.1:{port}";
         startInfo.Environment["ASPNETCORE_Kestrel__Certificates__Default__Path"] = _certificatePath;
         startInfo.Environment["ASPNETCORE_Kestrel__Certificates__Default__Password"] = _certificatePassword;
+        startInfo.Environment["Demo__MailingListOrigin"] = WebsiteUrl;
+        if (name == "admin")
+        {
+            startInfo.Environment["ContentSecurityPolicy__img-src"] = WebsiteUrl + " https://img.youtube.com";
+        }
         startInfo.Environment["Demo__RecordEvents"] = "true";
         startInfo.Environment["Demo__Provider"] = ProviderName;
         switch (ProviderName)

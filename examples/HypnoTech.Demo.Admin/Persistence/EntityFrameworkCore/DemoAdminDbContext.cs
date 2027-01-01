@@ -7,7 +7,7 @@ using HypnoTech.Ecommerce.Dal.EntityFrameworkCore;
 using HypnoTech.Media.Dal.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
-namespace HypnoTech.Demo.Admin.Persistence;
+namespace HypnoTech.Demo.Admin.Persistence.EntityFrameworkCore;
 
 public abstract class DemoAdminDbContext : DbContext
 {
@@ -21,6 +21,7 @@ public abstract class DemoAdminDbContext : DbContext
         base.OnModelCreating(modelBuilder);
         modelBuilder.AddHypnoTechCommonModel();
         modelBuilder.AddHypnoTechPublicRoutes();
+        modelBuilder.AddHypnoTechMailingLists();
         modelBuilder.AddHypnoTechEcommerceModel();
         modelBuilder.AddHypnoTechMediaModel();
         modelBuilder.AddHypnoTechCmsModel();

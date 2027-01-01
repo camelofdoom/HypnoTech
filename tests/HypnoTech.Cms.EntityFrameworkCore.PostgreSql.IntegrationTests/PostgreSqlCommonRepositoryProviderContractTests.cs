@@ -54,6 +54,7 @@ public sealed class PostgreSqlCommonRepositoryProviderContractTests :
             _fixture = fixture;
             _connectionString = connectionString;
             _contextFactory = contextFactory;
+            MailingLists = new MailingListRepository(contextFactory);
             PublicRoutes = new PublicRouteRepository(contextFactory);
             NavBarRepository = new NavBarRepository(contextFactory);
             NavBarAdminRepository = new NavBarAdminRepository(contextFactory);
@@ -69,6 +70,7 @@ public sealed class PostgreSqlCommonRepositoryProviderContractTests :
         }
 
         public string ProviderName => _fixture.ProviderName;
+        public IMailingListRepository MailingLists { get; }
         public IPublicRouteRepository PublicRoutes { get; }
         public INavBarRepository NavBarRepository { get; }
         public INavBarAdminRepository NavBarAdminRepository { get; }
@@ -145,6 +147,7 @@ public sealed class PostgreSqlCommonRepositoryProviderContractTests :
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.AddHypnoTechCommonModel();
+            modelBuilder.AddHypnoTechMailingLists();
             modelBuilder.AddHypnoTechPublicRoutes();
         }
     }

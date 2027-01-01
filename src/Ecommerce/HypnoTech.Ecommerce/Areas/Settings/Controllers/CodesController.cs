@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
+using HypnoTech.Cms.FlashMessages;
 using HypnoTech.Common.Security;
 using HypnoTech.Ecommerce.Areas.Settings.Models;
 using HypnoTech.Ecommerce.Dal.Repositories;
 using Microsoft.AspNetCore.Mvc;
-using Vereyon.Web;
 using System.Threading.Tasks;
 
 namespace HypnoTech.Ecommerce.Areas.Settings.Controllers

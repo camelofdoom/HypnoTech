@@ -1,18 +1,24 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.MongoDb;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
-using System.Threading;
-using System.Threading.Tasks;
+using MongoDB.Bson.Serialization;
+using MongoDB.Driver;
 
 namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
 {
     public class DownloadCodeRepository : BaseMongoRepository, IDownloadCodeRepository
     {
-        private readonly SemaphoreSlim _asyncLock = new SemaphoreSlim(1, 1);
+        private readonly OrderRetentionOptions _retention;
+
+        public DownloadCodeRepository(IOptions<MongoOptions> config, OrderRetentionOptions retention)
+            : this(config) => _retention = retention;
 
         public DownloadCodeRepository(IOptions<MongoOptions> config) : base(config, "downloadcodes")
         {
@@ -22,50 +28,23 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
             Order order,
             CancellationToken cancellationToken = default)
         {
-            await _asyncLock.WaitAsync(cancellationToken);
-            try
+            var assigned = new List<AssignedDownloadCode>();
+            var expired = new List<string>();
+            foreach (var id in order.DownloadCodeIds.Distinct())
             {
-                var assigned = new List<AssignedDownloadCode>();
-                var expired = new List<string>();
-
-                foreach (var codeId in order.DownloadCodeIds.Distinct())
+                var result = await AssignAsync(id, order.EmailAddress, order.AssignmentGroup, cancellationToken);
+                if (result == null)
                 {
-                    var codeCollection = await GetByObjectIdAsync<DownloadCodeCollection>(
-                        codeId,
-                        cancellationToken);
-                    var code = codeCollection.Codes.FirstOrDefault(p => !p.Assigned);
-                    if (code != null)
-                    {
-                        code.AssignedTo = order.EmailAddress;
-                        assigned.Add(new AssignedDownloadCode
-                        {
-                            Code = code.Code,
-                            Name = codeCollection.Name,
-                            RedemptionUrl = codeCollection.RedemptionUrl
-                        });
-
-                        await Collection.ReplaceOneAsync(
-                            new BsonDocument("_id", new ObjectId(codeCollection.Id)),
-                            codeCollection.ToBsonDocument(),
-                            cancellationToken: cancellationToken);
-
-                        if (codeCollection.UnusedCodes == 0)
-                        {
-                            expired.Add(codeCollection.Name);
-                        }
-                    }
+                    continue;
                 }
-
-                return new AssignDownloadCodesResponse
+                assigned.Add(result.Value.Assigned);
+                if (result.Value.Exhausted)
                 {
-                    AssignedDownloadCodes = assigned,
-                    ExpiredCollections = expired
-                };
+                    expired.Add(result.Value.Assigned.Name);
+                }
             }
-            finally
-            {
-                _asyncLock.Release();
-            }
+
+            return new AssignDownloadCodesResponse { AssignedDownloadCodes = assigned, ExpiredCollections = expired };
         }
 
         public async Task<List<DownloadCodeCollection>> GetAllCodeCollectionsAsync(CancellationToken cancellationToken = default) =>
@@ -87,29 +66,43 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
             string emailAddress,
             CancellationToken cancellationToken = default)
         {
-            await _asyncLock.WaitAsync(cancellationToken);
-            try
-            {
-                var codeCollection = await GetByObjectIdAsync<DownloadCodeCollection>(
-                    collectionId,
-                    cancellationToken);
-                var code = codeCollection.Codes.FirstOrDefault(p => !p.Assigned);
-                if (code == null)
-                {
-                    return string.Empty;
-                }
+            return (await AssignAsync(collectionId, emailAddress, null, cancellationToken))?.Assigned.Code ?? string.Empty;
+        }
 
-                code.AssignedTo = emailAddress;
-                await Collection.ReplaceOneAsync(
-                    new BsonDocument("_id", new ObjectId(codeCollection.Id)),
-                    codeCollection.ToBsonDocument(),
-                    cancellationToken: cancellationToken);
-                return code.Code;
-            }
-            finally
+        private async Task<(AssignedDownloadCode Assigned, bool Exhausted)?> AssignAsync(
+            string collectionId, string email, string group, CancellationToken cancellationToken)
+        {
+            // Claim only the first available element. Replacing the collection could resurrect a redacted email.
+            var free = new BsonDocument
             {
-                _asyncLock.Release();
+                { "assignedto", new BsonDocument("$in", new BsonArray { BsonNull.Value, "" }) },
+                { "assignedAtUtc", BsonNull.Value }
+            };
+            var filter = new BsonDocument
+            {
+                { "_id", new ObjectId(collectionId) }, { "codes", new BsonDocument("$elemMatch", free) }
+            };
+            var update = Builders<BsonDocument>.Update.Set("codes.$.assignedto", email);
+            if (_retention != null)
+            {
+                update = update.Set("codes.$.assignedAtUtc", _retention.Clock.GetUtcNow().UtcDateTime);
             }
+            if (group != null)
+            {
+                update = update.Set("codes.$.assignmentGroup", group);
+            }
+            var previous = await Collection.FindOneAndUpdateAsync(filter, update, cancellationToken: cancellationToken);
+            if (previous == null)
+            {
+                return null;
+            }
+            var collection = BsonSerializer.Deserialize<DownloadCodeCollection>(previous);
+            return (new AssignedDownloadCode
+            {
+                Code = collection.Codes.First(c => !c.Assigned).Code,
+                Name = collection.Name,
+                RedemptionUrl = collection.RedemptionUrl
+            }, collection.UnusedCodes == 1);
         }
     }
 }

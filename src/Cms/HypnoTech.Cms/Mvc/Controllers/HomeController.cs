@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using HypnoTech.Cms.FlashMessages;
 using HypnoTech.Cms.Mvc.ViewModels;
 using HypnoTech.Cms.Services.Interfaces;
 using HypnoTech.Common;
@@ -10,7 +11,6 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Vereyon.Web;
 
 namespace HypnoTech.Cms.Mvc.Controllers
 {

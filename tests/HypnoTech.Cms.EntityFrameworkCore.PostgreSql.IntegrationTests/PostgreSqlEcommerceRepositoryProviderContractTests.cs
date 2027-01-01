@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.EntityFrameworkCore;
 using HypnoTech.Persistence.ContractTests.Ecommerce;
@@ -66,6 +67,12 @@ public sealed class PostgreSqlEcommerceRepositoryProviderContractTests :
                 new CommonEf.CountryRepository(contextFactory));
             DownloadCodeRepository = new EcommerceEf.DownloadCodeRepository(contextFactory);
         }
+
+        public IOrderRetentionRepository Retention => new EcommerceEf.OrderRetentionRepository(_contextFactory);
+        public IOrderRepository OrdersWith(OrderRetentionOptions options) =>
+            new EcommerceEf.OrderRepository(_contextFactory, new CommonEf.CountryRepository(_contextFactory), options);
+        public IDownloadCodeRepository CodesWith(OrderRetentionOptions options) =>
+            new EcommerceEf.DownloadCodeRepository(_contextFactory, options);
 
         public string ProviderName => _fixture.ProviderName;
         public IMerchCategoryTypeRepository MerchCategoryTypeRepository { get; }

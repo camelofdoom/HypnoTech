@@ -7,16 +7,22 @@ using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Dtos.Requests;
 using HypnoTech.Common.Dtos.Responses;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
 {
-    public sealed class OrderRepository : IPromotionOrderRepository
+    public sealed class OrderRepository : IPromotionOrderRepository, IVerifiedCancellationRepository
     {
         private readonly IHypnoTechDbContextFactory _factory;
         private readonly ICountryRepository _countries;
+
+        private readonly OrderRetentionOptions _retention;
+
+        public OrderRepository(IHypnoTechDbContextFactory factory, ICountryRepository countries, OrderRetentionOptions retention)
+            : this(factory, countries) => _retention = retention;
 
         public OrderRepository(
             IHypnoTechDbContextFactory factory,
@@ -100,11 +106,14 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
         {
             await using var context = await _factory.CreateDbContextAsync(cancellationToken);
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+            var group = _retention == null ? null : System.Guid.NewGuid().ToString("N");
             var updated = await context.Set<Order>()
                 .Where(order => order.PaymentId == completion.PaymentId &&
                     (order.Status == "CREATED" || order.Status == "EXECUTING"))
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(order => order.Status, "COMPLETE")
+                    .SetProperty(order => order.MailingListConsent, (string)null)
+                    .SetProperty(order => order.AssignmentGroup, group)
                     .SetProperty(order => order.PayerId, completion.PayerId)
                     .SetProperty(order => order.SaleId, completion.SaleId)
                     .SetProperty(order => order.SaleUrl, completion.SaleUrl)
@@ -123,15 +132,21 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
         public Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default) =>
             TryCancelOrderAsync(paymentId, cancellationToken);
 
-        public async Task<bool> TryCancelOrderAsync(
-            string paymentId,
-            CancellationToken cancellationToken = default)
+        public Task<bool> TryCancelOrderAsync(string paymentId, CancellationToken cancellationToken = default) =>
+            CancelAsync(paymentId, null, cancellationToken);
+
+        public Task<bool> TryCancelVerifiedAsync(string paymentId, CancellationToken cancellationToken = default) =>
+            CancelAsync(paymentId, _retention?.Clock.GetUtcNow().UtcDateTime, cancellationToken);
+
+        private async Task<bool> CancelAsync(string paymentId, System.DateTime? verifiedAt, CancellationToken cancellationToken)
         {
             await using var context = await _factory.CreateDbContextAsync(cancellationToken);
             await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
             var pending = context.Set<Order>().Where(o => o.PaymentId == paymentId);
             var updated = await pending.Where(o => o.Status == "CREATED")
-                .ExecuteUpdateAsync(setters => setters.SetProperty(o => o.Status, "CANCELLED"), cancellationToken);
+                .ExecuteUpdateAsync(setters => setters.SetProperty(o => o.Status, "CANCELLED")
+                    .SetProperty(o => o.MailingListConsent, (string)null)
+                    .SetProperty(o => o.CancelledAtUtc, verifiedAt), cancellationToken);
             if (updated != 0)
             {
                 var reservationId = await pending.Select(o => o.PromotionReservationId).SingleAsync(cancellationToken);
@@ -172,13 +187,13 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             string paymentId,
             CancellationToken cancellationToken = default)
         {
+            var now = _retention?.Clock.GetUtcNow().UtcDateTime;
             await using var context = await _factory.CreateDbContextAsync(cancellationToken);
-            var order = await context.Set<Order>().Include(item => item.Items).SingleAsync(
-                item => item.PaymentId == paymentId,
-                cancellationToken);
-            order.Status = "SHIPPED";
-            await context.SaveChangesAsync(cancellationToken);
-            return order;
+            var changed = await context.Set<Order>()
+                .Where(o => o.PaymentId == paymentId && o.Status == "COMPLETE")
+                .ExecuteUpdateAsync(update => update.SetProperty(o => o.Status, "SHIPPED")
+                    .SetProperty(o => o.ShippedAtUtc, now), cancellationToken);
+            return changed == 1 ? await GetOrderAsync(paymentId, cancellationToken) : null;
         }
     }
 }

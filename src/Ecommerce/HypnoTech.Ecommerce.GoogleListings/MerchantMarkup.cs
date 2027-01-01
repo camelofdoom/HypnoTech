@@ -24,7 +24,10 @@ internal static class MerchantMarkup
         var brand = product.Offers[0].Quote.Selection.Brand;
         if (product.GroupId != null && !string.IsNullOrWhiteSpace(brand) &&
             product.Offers.All(row => row.Quote.Selection.Brand == brand))
+        {
             root["brand"] = new JsonObject { ["@type"] = "Brand", ["name"] = brand };
+        }
+
         root["@context"] = "https://schema.org";
         return root;
     }
@@ -52,13 +55,23 @@ internal static class MerchantMarkup
                 ["price"] = quote.RegularPrice.Value,
                 ["priceCurrency"] = quote.Currency
             };
-            if (quote.SaleStartsAt.HasValue) offer["validFrom"] = quote.SaleStartsAt.Value;
-            if (quote.SaleEndsAt.HasValue) offer["validThrough"] = quote.SaleEndsAt.Value;
+            if (quote.SaleStartsAt.HasValue)
+            {
+                offer["validFrom"] = quote.SaleStartsAt.Value;
+            }
+
+            if (quote.SaleEndsAt.HasValue)
+            {
+                offer["validThrough"] = quote.SaleEndsAt.Value;
+            }
         }
 
         var rates = row.Shipping.Where(rate => !rate.Market.AccountShipping)
             .Select(rate => Shipping(rate, quote.Currency)).ToArray();
-        if (rates.Length > 0) offer["shippingDetails"] = new JsonArray(rates);
+        if (rates.Length > 0)
+        {
+            offer["shippingDetails"] = new JsonArray(rates);
+        }
 
         var result = new JsonObject
         {
@@ -71,12 +84,35 @@ internal static class MerchantMarkup
             ["offers"] = offer
         };
         if (!string.IsNullOrWhiteSpace(item.Brand))
+        {
             result["brand"] = new JsonObject { ["@type"] = "Brand", ["name"] = item.Brand };
-        if (!string.IsNullOrWhiteSpace(item.Sku)) result["sku"] = item.Sku;
-        if (!string.IsNullOrWhiteSpace(item.Gtin)) result["gtin"] = item.Gtin;
-        if (!string.IsNullOrWhiteSpace(item.Mpn)) result["mpn"] = item.Mpn;
-        if (!string.IsNullOrWhiteSpace(item.Size)) result["size"] = item.Size;
-        if (!string.IsNullOrWhiteSpace(item.Colour)) result["color"] = item.Colour;
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.Sku))
+        {
+            result["sku"] = item.Sku;
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.Gtin))
+        {
+            result["gtin"] = item.Gtin;
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.Mpn))
+        {
+            result["mpn"] = item.Mpn;
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.Size))
+        {
+            result["size"] = item.Size;
+        }
+
+        if (!string.IsNullOrWhiteSpace(item.Colour))
+        {
+            result["color"] = item.Colour;
+        }
+
         return result;
     }
 
@@ -98,12 +134,15 @@ internal static class MerchantMarkup
             }
         };
         if (rate.Market.Days is { } days)
+        {
             result["deliveryTime"] = new JsonObject
             {
                 ["@type"] = "ShippingDeliveryTime",
                 ["handlingTime"] = Range(days.MinHandling, days.MaxHandling),
                 ["transitTime"] = Range(days.MinTransit, days.MaxTransit)
             };
+        }
+
         return result;
     }
 

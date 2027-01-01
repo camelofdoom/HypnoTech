@@ -31,7 +31,13 @@ public sealed record SeoFields
     {
         var latest = ModifiedUtc ?? CreatedUtc;
         foreach (var time in related)
-            if (time.HasValue && (!latest.HasValue || time > latest)) latest = time;
+        {
+            if (time.HasValue && (!latest.HasValue || time > latest))
+            {
+                latest = time;
+            }
+        }
+
         return latest;
     }
 }

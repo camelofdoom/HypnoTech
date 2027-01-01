@@ -27,7 +27,11 @@ public static class SearchText
 
     public static string PlainText(string html)
     {
-        if (string.IsNullOrWhiteSpace(html)) return null;
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return null;
+        }
+
         var document = new HtmlDocument();
         document.LoadHtml(html);
         var text = new StringBuilder();
@@ -43,14 +47,27 @@ public static class SearchText
             return;
         }
         if (node.Name is "script" or "style" or "template" or "noscript" || node.Attributes.Contains("hidden"))
+        {
             return;
+        }
 
         // Inline markup can split a word. Block boundaries and line breaks separate words.
         var boundary = node.Name is "br" or "p" or "div" or "section" or "article" or "aside" or "header" or
             "footer" or "li" or "dt" or "dd" or "td" or "th" or "hr" or "blockquote" or "pre" or "figure" or
             "figcaption" or "h1" or "h2" or "h3" or "h4" or "h5" or "h6";
-        if (boundary) text.Append(' ');
-        foreach (var child in node.ChildNodes) Append(child, text);
-        if (boundary) text.Append(' ');
+        if (boundary)
+        {
+            text.Append(' ');
+        }
+
+        foreach (var child in node.ChildNodes)
+        {
+            Append(child, text);
+        }
+
+        if (boundary)
+        {
+            text.Append(' ');
+        }
     }
 }

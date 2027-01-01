@@ -9,6 +9,8 @@ namespace HypnoTech.Ecommerce.Frontend.Models
     {
         public bool PaypalEnabled { get; init; }
 
+        public MailingListOffer MailingList { get; init; }
+
         public bool StripeEnabled { get; init; }
 
         public PostageAddress RetryAddress { get; init; }

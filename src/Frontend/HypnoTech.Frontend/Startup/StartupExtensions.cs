@@ -2,6 +2,8 @@ using System;
 using HypnoTech.Common.Services;
 using HypnoTech.Common.StaticWebAssets;
 using HypnoTech.Frontend.Ajax;
+using HypnoTech.Frontend.Caching;
+using HypnoTech.Frontend.HostedServices;
 using HypnoTech.Frontend.Metadata;
 using HypnoTech.Frontend.Discovery;
 using Microsoft.AspNetCore.Builder;
@@ -13,9 +15,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Net.Http.Headers;
 using HypnoTech.Common.Security;
 using HypnoTech.Frontend.Attributes;
-using HypnoTech.Frontend.Caching;
 using Microsoft.AspNetCore.CookiePolicy;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 
 namespace HypnoTech.Frontend.Startup
@@ -43,6 +45,10 @@ namespace HypnoTech.Frontend.Startup
         }
 
         public static void ConfigureHypnoTech(this IApplicationBuilder app, IWebHostEnvironment env, IConfiguration config)
+            => app.ConfigureHypnoTech(env, config, null);
+
+        public static void ConfigureHypnoTech(this IApplicationBuilder app, IWebHostEnvironment env,
+            IConfiguration config, Action<IEndpointRouteBuilder> mapEndpoints)
         {
             if (env.IsDevelopment())
             {
@@ -84,6 +90,7 @@ namespace HypnoTech.Frontend.Startup
             app.UseRouting();
             app.UseEndpoints(endpoints =>
             {
+                mapEndpoints?.Invoke(endpoints);
                 endpoints.MapControllerRoute(
                     name: "default",
                     pattern: "{controller=Home}/{action=Index}/{id?}");

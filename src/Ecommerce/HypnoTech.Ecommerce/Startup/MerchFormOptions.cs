@@ -104,7 +104,10 @@ public sealed class MerchFormOptions
             .Except(variants.MemberMappings.Select(m => m.MemberName))
             .Select(name => typeof(MerchOption).GetProperty(name)).ToArray();
 
-        if (productFields.Length == 0 && optionFields.Length == 0) return;
+        if (productFields.Length == 0 && optionFields.Length == 0)
+        {
+            return;
+        }
 
         // A CMS save replaces the whole record. Never accept hidden metadata from the browser.
         map.PreserveStoredValues((posted, stored) =>

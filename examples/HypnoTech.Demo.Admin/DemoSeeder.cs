@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using HypnoTech.Cms.Contracts.Interfaces;
 using HypnoTech.Common;
 using HypnoTech.Common.Dal.Repositories;
+using HypnoTech.Common.Emails.MailingLists;
 using HypnoTech.Common.Extensions;
 using HypnoTech.Common.Models;
 using HypnoTech.Common.Models.Settings;
@@ -58,7 +59,7 @@ public static class DemoSeeder
         var users = scope.ServiceProvider.GetRequiredService<IUserRepository>();
         if (await users.GetUserForLoginAsync(AdminUsername, cancellationToken) == null)
         {
-            await users.AddUserAsync(new AdminUser
+            var admin = new AdminUser
             {
                 Username = AdminUsername,
                 Password = PasswordHelper.HashPassword(AdminPassword),
@@ -69,7 +70,12 @@ public static class DemoSeeder
                     "users", "config", "features", "emailtemplates", "logs", "backups",
                     "orders", "postageprofiles", "promotions", "downloadcodes"
                 }
-            }, cancellationToken);
+            };
+            if (scope.ServiceProvider.GetService<MailingListOptions>() != null)
+            {
+                admin.Roles.Add("mailinglists");
+            }
+            await users.AddUserAsync(admin, cancellationToken);
         }
     }
 

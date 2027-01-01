@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,11 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
     public sealed class DownloadCodeRepository : IDownloadCodeRepository
     {
         private readonly IHypnoTechDbContextFactory _factory;
+        private readonly OrderRetentionOptions _retention;
+
+        public DownloadCodeRepository(IHypnoTechDbContextFactory factory, OrderRetentionOptions retention)
+            : this(factory) => _retention = retention;
+
         public DownloadCodeRepository(IHypnoTechDbContextFactory factory) => _factory = factory;
 
         public async Task<AssignDownloadCodesResponse> AssignDownloadCodesAsync(
@@ -23,7 +29,7 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             var expired = new List<string>();
             foreach (var collectionId in order.DownloadCodeIds.Distinct())
             {
-                var code = await AssignAsync(collectionId, order.EmailAddress, cancellationToken);
+                var code = await AssignAsync(collectionId, order.EmailAddress, order.AssignmentGroup, cancellationToken);
                 if (code == null)
                 {
                     continue;
@@ -77,13 +83,14 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             string emailAddress,
             CancellationToken cancellationToken = default)
         {
-            return (await AssignAsync(collectionId, emailAddress, cancellationToken))?.Assigned.Code ??
+            return (await AssignAsync(collectionId, emailAddress, null, cancellationToken))?.Assigned.Code ??
                    string.Empty;
         }
 
         private async Task<(AssignedDownloadCode Assigned, bool Exhausted)?> AssignAsync(
             string collectionId,
             string emailAddress,
+            string group,
             CancellationToken cancellationToken)
         {
             await using var context = await _factory.CreateDbContextAsync(cancellationToken);
@@ -101,6 +108,8 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
             }
 
             code.AssignedTo = emailAddress;
+            code.AssignedAtUtc = _retention?.Clock.GetUtcNow().UtcDateTime;
+            code.AssignmentGroup = group;
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return (new AssignedDownloadCode

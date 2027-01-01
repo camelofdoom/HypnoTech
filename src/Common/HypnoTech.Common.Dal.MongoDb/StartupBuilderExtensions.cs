@@ -1,4 +1,5 @@
 using System;
+using HypnoTech.Common.Dal.MailingLists;
 using HypnoTech.Common.Extensions;
 using HypnoTech.Common.Models;
 using HypnoTech.Common.Models.Settings;
@@ -28,6 +29,16 @@ namespace HypnoTech.Common.Dal.MongoDb
 
         private static void Map()
         {
+            BsonClassMapRegistration.RegisterIfNeeded<MailingListSubscriber>(cm =>
+            {
+                cm.MapIdMember(row => row.Id);
+                cm.MapMember(row => row.Scope).SetElementName("scope");
+                cm.MapMember(row => row.Email).SetElementName("email");
+                cm.MapMember(row => row.ConsentText).SetElementName("consentText");
+                cm.MapMember(row => row.ConsentedAtUtc).SetElementName("consentedAtUtc");
+                cm.MapMember(row => row.UnsubscribeToken).SetElementName("unsubscribeToken");
+            });
+
             BsonClassMapRegistration.RegisterIfNeeded<AdminUser>(cm =>
             {
                 cm.MapMember(c => c.Id).SetElementName("_id").SetSerializer(new StringSerializer(BsonType.ObjectId));
