@@ -21,7 +21,11 @@ models, rendering, or data-access design.
 
 ## Status
 
-[HypnoTech 1.3.0](docs/releases/v1.3.0.md) is the stable release. It adds shared
+[HypnoTech 1.3.1](docs/releases/v1.3.1.md) is the stable release. It adds
+[optional server-side Stripe checkout counts](docs/frontend-integration.md#optional-server-side-stripe-checkout-counts).
+The default is off. Upgrading from 1.3.0 requires no database changes.
+
+[1.3.0](docs/releases/v1.3.0.md) introduced shared
 page metadata, stable public URLs, catalogue offers, Google listings, optional
 CMS search controls and browser events. Review the
 [upgrade steps](docs/compatibility.md#upgrading-from-12-to-13) before starting

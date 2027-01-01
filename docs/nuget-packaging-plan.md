@@ -36,7 +36,7 @@ the stable GitHub Release. See the [1.3.0 release notes](releases/v1.3.0.md).
 
 The workflow checks the package metadata and notices, publishes to the repository
 owner's NuGet feed, then restores every exact version into an empty cache and
-checks the source commit. For 1.3.0, confirm all 29 packages match the tagged SHA.
+checks the source commit. For 1.3.1, confirm all 29 packages match the tagged SHA.
 
 The existing 1.1 packages remain under `camelofcode`. Check the new
 `HypnoTech.Ecommerce.GoogleListings` package's repository link and
@@ -46,11 +46,11 @@ application's credentials as well as the publishing workflow's token.
 
 ## Backfill or retry a published tag
 
-To retry 1.3.0 after publication, run the workflow from `main`
+To retry 1.3.1 after publication, run the workflow from `main`
 with the existing tag as input.
 
 ```sh
-gh workflow run packages.yml --repo camelofdoom/HypnoTech --ref main -f tag=v1.3.0
+gh workflow run packages.yml --repo camelofdoom/HypnoTech --ref main -f tag=v1.3.1
 ```
 
 The workflow requires a published GitHub Release for the tag. A retry skips versions
