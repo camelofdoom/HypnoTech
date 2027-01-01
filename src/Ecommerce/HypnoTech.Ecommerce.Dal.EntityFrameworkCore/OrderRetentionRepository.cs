@@ -22,9 +22,15 @@ public sealed class OrderRetentionRepository(IHypnoTechDbContextFactory factory)
         }
         return await query.OrderBy(o => o.PaymentId).Take(take).Select(o => new Order
         {
-            PaymentId = o.PaymentId, Status = o.Status, DateTime = o.DateTime, SaleId = o.SaleId,
-            ShippedAtUtc = o.ShippedAtUtc, CancelledAtUtc = o.CancelledAtUtc, RedactedAtUtc = o.RedactedAtUtc,
-            RetentionHold = o.RetentionHold, PromotionReservationId = o.PromotionReservationId,
+            PaymentId = o.PaymentId,
+            Status = o.Status,
+            DateTime = o.DateTime,
+            SaleId = o.SaleId,
+            ShippedAtUtc = o.ShippedAtUtc,
+            CancelledAtUtc = o.CancelledAtUtc,
+            RedactedAtUtc = o.RedactedAtUtc,
+            RetentionHold = o.RetentionHold,
+            PromotionReservationId = o.PromotionReservationId,
             AssignmentGroup = o.AssignmentGroup
         }).ToListAsync(cancellationToken);
     }

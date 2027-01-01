@@ -256,7 +256,8 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 SaleUrl = dashboard + "payments/" + session.PaymentIntentId,
                 PayerId = session.CustomerId,
                 EmailAddress = session.CustomerDetails?.Email ?? session.CustomerEmail
-            }) { MailingListConsent = order.MailingListConsent };
+            })
+            { MailingListConsent = order.MailingListConsent };
         }
 
         private Task<bool> CancelVerifiedAsync(string paymentId, CancellationToken cancellationToken) =>

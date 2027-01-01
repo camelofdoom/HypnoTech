@@ -661,7 +661,8 @@ public abstract class EcommerceRepositoryProviderContractTests
             var service = new OrderRetentionService(context.Retention, options with { EnableWritesAfterPreview = true });
             var collection = new DownloadCodeCollection
             {
-                Name = "Print", Codes = [new() { Code = "A" }, new() { Code = "B" },
+                Name = "Print",
+                Codes = [new() { Code = "A" }, new() { Code = "B" },
                     new() { Code = "C", AssignedTo = "legacy@example.test" }]
             };
             await codes.AddCodeCollectionAsync(collection, token);
@@ -676,8 +677,11 @@ public abstract class EcommerceRepositoryProviderContractTests
             await orders.SaveOrderAsync(order, token);
             var paid = await orders.CompleteOrderAsync(new PaymentCompletion
             {
-                PaymentId = order.PaymentId, PayerId = "payer", SaleId = "sale",
-                EmailAddress = "buyer@example.test", SaleUrl = "https://example.test/"
+                PaymentId = order.PaymentId,
+                PayerId = "payer",
+                SaleId = "sale",
+                EmailAddress = "buyer@example.test",
+                SaleUrl = "https://example.test/"
             }, token);
             await codes.AssignDownloadCodesAsync(paid, token);
             var shipped = await orders.MarkAsShippedAsync(order.PaymentId, token);
@@ -724,7 +728,8 @@ public abstract class EcommerceRepositoryProviderContractTests
             Assert.Equal(0, repeated.RecipientsCleared + repeated.OrdersRedacted + repeated.SalesDeleted + repeated.Errors);
             var disposal = new OrderRetentionService(context.Retention, options with
             {
-                EnableWritesAfterPreview = true, AccountingDeadlineUtc = saleDate => saleDate.AddYears(7)
+                EnableWritesAfterPreview = true,
+                AccountingDeadlineUtc = saleDate => saleDate.AddYears(7)
             });
             Assert.Equal(0, (await disposal.ApplyAsync(token)).SalesDeleted);
             clock.Now = clock.Now.AddYears(7);

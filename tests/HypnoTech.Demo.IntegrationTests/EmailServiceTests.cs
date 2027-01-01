@@ -54,8 +54,10 @@ public sealed class EmailServiceTests
         var services = new ServiceCollection();
         services.AddSingleton<IConfigAdminRepository>(new Settings(new EmailConfig
         {
-            EnableEmails = true, Sender = "sender@example.test",
-            SmtpServer = IPAddress.Loopback.ToString(), SmtpPort = ((IPEndPoint)listener.LocalEndpoint).Port
+            EnableEmails = true,
+            Sender = "sender@example.test",
+            SmtpServer = IPAddress.Loopback.ToString(),
+            SmtpPort = ((IPEndPoint)listener.LocalEndpoint).Port
         }));
         services.AddMailingList("lantern", "news", new Uri("https://example.test"), "Send updates.");
         await using var provider = services.BuildServiceProvider();

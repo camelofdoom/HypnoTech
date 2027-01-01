@@ -18,7 +18,9 @@ public static class MailingListManagementExtensions
             options.SettingsPages ??= [];
             options.SettingsPages.Add(new AdminSettingsLink
             {
-                Page = "MailingLists", Text = "Mailing lists", Icon = "fa fa-envelope",
+                Page = "MailingLists",
+                Text = "Mailing lists",
+                Icon = "fa fa-envelope",
                 Role = MailingListsController.Permission
             });
         });
