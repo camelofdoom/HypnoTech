@@ -57,6 +57,14 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
+## Upgrading from 1.4.0 to 1.4.1
+
+Update all packages to [1.4.1](releases/v1.4.1.md). Deploy the Frontend and
+Ecommerce scripts together and refresh any cached bundles. No data or route
+migration is required. Add the [calculation error partial](frontend-integration.md#recovering-from-failed-basket-and-delivery-requests)
+to each basket and checkout view to expose Retry. Roll back views and scripts
+together because the new bindings require the updated view models.
+
 ## Upgrading from 1.3 to 1.4
 
 Rebuild consumers and update any direct references to these public types.
@@ -72,7 +80,7 @@ Update log filters to the [new category](frontend-integration.md#optional-server
 HypnoTech implements flash messages locally. No Vereyon package is required.
 The demo persistence types now use their provider folders as namespace suffixes.
 
-Pin all modules to [1.4.0](releases/v1.4.0.md) and rebuild both hosts.
+Pin all modules to [1.4.1](releases/v1.4.1.md) and rebuild both hosts.
 From RC1 or RC2, no new migrations, URL changes or email resends are needed.
 The [unsubscribe view](operations/mailing-list.md#unsubscribe-page) is compiled
 into `HypnoTech.Common.Emails`. Hosts can supply their own view or use the default.

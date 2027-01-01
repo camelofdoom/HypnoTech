@@ -21,7 +21,12 @@ models, rendering, or data-access design.
 
 ## Status
 
-[HypnoTech 1.4.0](docs/releases/v1.4.0.md) is the stable release. It adds
+[HypnoTech 1.4.1](docs/releases/v1.4.1.md) is the stable release. It fixes
+a redirect loop when basket calculations fail. Custom shops can add the
+[shared Retry control](docs/frontend-integration.md#recovering-from-failed-basket-and-delivery-requests)
+to their basket and checkout views.
+
+[1.4.0](docs/releases/v1.4.0.md) introduced
 optional [order retention](docs/operations/order-retention.md) and
 [paid checkout signup and branded mailing list updates](docs/operations/mailing-list.md).
 Sites can [override the unsubscribe page](docs/operations/mailing-list.md#unsubscribe-page)
