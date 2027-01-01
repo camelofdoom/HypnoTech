@@ -59,7 +59,7 @@ the same resolution rule.
 
 ## Upgrading from 1.2 to 1.3
 
-Test the [release candidate](releases/v1.3.0-rc.1.md) against a disposable copy of
+Test [HypnoTech 1.3.0](releases/v1.3.0.md) against a disposable copy of
 your data. Pin all modules in Admin, Website and any import tools to the same version.
 Back up the catalogue and audit public URLs before enabling new fields or route policies.
 
