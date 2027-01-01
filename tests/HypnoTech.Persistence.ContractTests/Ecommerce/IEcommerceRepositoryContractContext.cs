@@ -4,12 +4,17 @@ using System.Threading;
 using System.Threading.Tasks;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 
 namespace HypnoTech.Persistence.ContractTests.Ecommerce;
 
 public interface IEcommerceRepositoryContractContext : IAsyncDisposable
 {
+    IOrderRetentionRepository Retention { get; }
+    IOrderRepository OrdersWith(OrderRetentionOptions options);
+    IDownloadCodeRepository CodesWith(OrderRetentionOptions options);
+
     string ProviderName { get; }
 
     IMerchCategoryTypeRepository MerchCategoryTypeRepository { get; }

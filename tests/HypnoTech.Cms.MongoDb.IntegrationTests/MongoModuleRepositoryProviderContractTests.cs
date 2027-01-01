@@ -8,6 +8,7 @@ using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.MongoDb.Repositories;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Media.Dal.MongoDb.Repositories;
 using HypnoTech.Media.Dal.Repositories;
@@ -18,9 +19,13 @@ using HypnoTech.Persistence.ContractTests.Ecommerce;
 using HypnoTech.Persistence.ContractTests.Media;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 using Xunit;
 
 namespace HypnoTech.Cms.MongoDb.IntegrationTests;
@@ -51,6 +56,80 @@ public sealed class MongoEcommerceRepositoryProviderContractTests : EcommerceRep
     {
         _fixture = fixture;
         MongoContractRegistration.RegisterEcommerce();
+    }
+
+    [Fact]
+    public async Task Legacy_orders_and_assigned_codes_read_without_retention_metadata()
+    {
+        foreach (var target in _fixture.Targets)
+        {
+            await using var context = new MongoEcommerceRepositoryContractContext(target);
+            var token = TestContext.Current.CancellationToken;
+            var id = ObjectId.GenerateNewId();
+            await context.Store.GetCollection<BsonDocument>("orders").InsertOneAsync(new BsonDocument
+            {
+                { "paymentId", "legacy" }, { "status", "SHIPPED" },
+                { "createdDate", new BsonDateTime(1000) }, { "emailAddress", "buyer@example.test" }
+            }, cancellationToken: token);
+            await context.Store.GetCollection<BsonDocument>("downloadcodes").InsertOneAsync(new BsonDocument
+            {
+                { "_id", id }, { "codes", new BsonArray
+                    {
+                        new BsonDocument { { "code", "used" }, { "assignedto", "buyer@example.test" } },
+                        new BsonDocument { { "code", "free" } }
+                    }
+                }
+            }, cancellationToken: token);
+
+            var order = await context.OrderRepository.GetOrderAsync("legacy", token);
+            Assert.Equal("SHIPPED", order.Status);
+            Assert.Equal("buyer@example.test", order.EmailAddress);
+            Assert.Equal("free", await context.DownloadCodeRepository.AssignDownloadCodeAsync(
+                id.ToString(), "second@example.test", token));
+            var collection = await context.DownloadCodeRepository.GetDownloadCodeCollectionAsync(id.ToString(), token);
+            Assert.Equal(2, collection.AssignedCodes);
+            Assert.Equal("buyer@example.test", collection.Codes[0].AssignedTo);
+        }
+    }
+
+    [Fact]
+    public async Task Daily_worker_previews_by_default_and_only_logs_counts()
+    {
+        var token = TestContext.Current.CancellationToken;
+        foreach (var target in _fixture.Targets)
+        {
+            await using var context = new MongoEcommerceRepositoryContractContext(target);
+            await context.Store.GetCollection<BsonDocument>("orders").InsertOneAsync(new BsonDocument
+            {
+                { "paymentId", "cs_private" }, { "status", "CANCELLED" },
+                { "cancelledAtUtc", DateTime.UnixEpoch }, { "emailAddress", "buyer@example.test" }
+            }, cancellationToken: token);
+            foreach (var writes in new[] { false, true })
+            {
+                var sink = new RetentionSink();
+                using var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+                var services = new ServiceCollection();
+                services.AddLogging();
+                services.AddSerilog(logger);
+                services.AddSingleton(context.Retention);
+                services.AddOrderRetention(new() { RunDaily = true, EnableWritesAfterPreview = writes });
+                await using var provider = services.BuildServiceProvider(validateScopes: true);
+                var worker = Assert.Single(provider.GetServices<IHostedService>());
+                await worker.StartAsync(token);
+                var message = await sink.Message.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+                await worker.StopAsync(token);
+                Assert.Contains("CancelledOrdersDeleted: 1", message);
+                Assert.DoesNotContain("cs_private", message);
+                Assert.DoesNotContain("buyer@example.test", message);
+                Assert.Equal(writes, await context.OrderRepository.GetOrderAsync("cs_private", token) == null);
+            }
+        }
+    }
+
+    private sealed class RetentionSink : ILogEventSink
+    {
+        public TaskCompletionSource<string> Message { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void Emit(LogEvent logEvent) => Message.TrySetResult(logEvent.RenderMessage());
     }
 
     protected override IEnumerable<IEcommerceRepositoryContractContext> CreateContractContexts()
@@ -197,6 +276,13 @@ internal sealed class MongoEcommerceRepositoryContractContext :
         OrderRepository = new OrderRepository(Options, new CountryRepository(Options));
         DownloadCodeRepository = new DownloadCodeRepository(Options);
     }
+
+    public IMongoDatabase Store => Database;
+    public IOrderRetentionRepository Retention => new OrderRetentionRepository(Options);
+    public IOrderRepository OrdersWith(OrderRetentionOptions options) =>
+        new OrderRepository(Options, new CountryRepository(Options), options);
+    public IDownloadCodeRepository CodesWith(OrderRetentionOptions options) =>
+        new DownloadCodeRepository(Options, options);
 
     public IMerchCategoryTypeRepository MerchCategoryTypeRepository { get; }
 

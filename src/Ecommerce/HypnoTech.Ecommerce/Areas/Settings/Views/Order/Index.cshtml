@@ -20,7 +20,7 @@
                 {
                     <tr>
                         <td>@order.DateTime.ToString("dd MMM yyyy")</td>
-                        <td>@order.Address.Name</td>
+                        <td>@(order.Address?.Name)</td>
                         <td><a href="@order.SaleUrl" target="_blank" class="badge badge-dark text-monospace"><span class="lead">@order.SaleId</span></a></td>
                         <td class="text-right">
                             <a href="/Settings/Order/Details/@order.PaymentId" class="btn btn-sm btn-dark" title="View Details"><i class="fa fa-eye"></i><span class="sr-only">View Details</span></a>
@@ -28,7 +28,9 @@
                     </tr>
                 }
             </table>
-        } else {
+        }
+        else
+        {
             <div class="alert alert-dark">
                 There are no pending orders to show at the moment.
             </div>

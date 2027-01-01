@@ -427,6 +427,14 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                     b.Property<string>("PaymentId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("AssignmentGroup")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("DateTime")
                         .HasColumnType("datetime2");
 
@@ -447,13 +455,26 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<DateTime?>("RedactedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool?>("RetentionHold")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bit");
+
                     b.Property<string>("SaleId")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SaleUrl")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("ShippedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("SubTotal")
@@ -825,8 +846,17 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                             b1.Property<string>("Code")
                                 .HasColumnType("nvarchar(450)");
 
+                            b1.Property<DateTime?>("AssignedAtUtc")
+                                .IsConcurrencyToken()
+                                .HasColumnType("datetime2");
+
                             b1.Property<string>("AssignedTo")
+                                .IsConcurrencyToken()
                                 .HasColumnType("nvarchar(max)");
+
+                            b1.Property<string>("AssignmentGroup")
+                                .HasMaxLength(32)
+                                .HasColumnType("nvarchar(32)");
 
                             b1.HasKey("DownloadCodeCollectionId", "Code");
 
@@ -1045,8 +1075,7 @@ namespace HypnoTech.Demo.Admin.Persistence.SqlServer.Migrations
                                 .HasForeignKey("OrderPaymentId");
                         });
 
-                    b.Navigation("Address")
-                        .IsRequired();
+                    b.Navigation("Address");
 
                     b.Navigation("DeliveryDiscount");
 

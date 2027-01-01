@@ -8,7 +8,7 @@
 <div class="container">
     <h1>
         <a href="/Settings/Order" class="btn btn-dark rounded-circle mt-n2"><i class="fa fa-arrow-left"></i><span class="sr-only">Back</span></a>
-        Order Details - @Model.Address.Name
+        Order Details - @(Model.Address?.Name ?? "Delivery details unavailable")
     </h1>
     @{
         var culture = new CultureInfo("en-GB");
@@ -77,82 +77,88 @@
                 <div class="text-right"><strong>@Model.Total.ToString("C", culture)</strong></div>
             </td>
         </tr>
-        <tr>
-            <td class="bg-light"><strong>Mailing Address</strong></td>
-            <td>
-                <div>
-                    @if (!string.IsNullOrEmpty(Model.Address.Name))
-                    {
-                        @Model.Address.Name <br />
-                    }
-                    @if (!string.IsNullOrEmpty(Model.Address.Address1))
-                    {
-                        @Model.Address.Address1 <br />
-                    }
-                    @if (!string.IsNullOrEmpty(Model.Address.Address2))
-                    {
-                        @Model.Address.Address2 <br />
-                    }
-                    @if (!string.IsNullOrEmpty(Model.Address.Town))
-                    {
-                        @Model.Address.Town <br />
-                    }
-                    @if (!string.IsNullOrEmpty(Model.Address.Region))
-                    {
-                        @Model.Address.Region <br />
-                    }
-                    @if (!string.IsNullOrEmpty(Model.Address.PostalCode))
-                    {
-                        @Model.Address.PostalCode <br />
-                    }
-                    @if (!string.IsNullOrEmpty(Model.Address.Country))
-                    {
-                        @Model.Address.Country <br />
-                    }
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td class="bg-light"><strong>@Model.PaymentProvider Info</strong></td>
-            <td>
-                <div class="row">
-                    <div class="col">
-                        <strong>Payment Id</strong>
+        @if (Model.Address != null)
+        {
+            <tr>
+                <td class="bg-light"><strong>Mailing Address</strong></td>
+                <td>
+                    <div>
+                        @if (!string.IsNullOrEmpty(Model.Address.Name))
+                        {
+                            @Model.Address.Name <br />
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Address.Address1))
+                        {
+                            @Model.Address.Address1 <br />
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Address.Address2))
+                        {
+                            @Model.Address.Address2 <br />
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Address.Town))
+                        {
+                            @Model.Address.Town <br />
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Address.Region))
+                        {
+                            @Model.Address.Region <br />
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Address.PostalCode))
+                        {
+                            @Model.Address.PostalCode <br />
+                        }
+                        @if (!string.IsNullOrEmpty(Model.Address.Country))
+                        {
+                            @Model.Address.Country <br />
+                        }
                     </div>
-                    <div class="col text-right">
-                        <strong class="text-monospace">@Model.PaymentId</strong>
-                    </div>
-                </div>
-                @if (!string.IsNullOrEmpty(Model.PayerId))
-                {
+                </td>
+            </tr>
+        }
+        @if (Model.RedactedAtUtc == null)
+        {
+            <tr>
+                <td class="bg-light"><strong>@Model.PaymentProvider Info</strong></td>
+                <td>
                     <div class="row">
                         <div class="col">
-                            <strong>Payer Id</strong>
+                            <strong>Payment Id</strong>
                         </div>
                         <div class="col text-right">
-                            <strong class="text-monospace">@Model.PayerId</strong>
+                            <strong class="text-monospace">@Model.PaymentId</strong>
                         </div>
                     </div>
-                }
-                <div class="row">
-                    <div class="col">
-                        <strong>Sale Id</strong>
+                    @if (!string.IsNullOrEmpty(Model.PayerId))
+                    {
+                        <div class="row">
+                            <div class="col">
+                                <strong>Payer Id</strong>
+                            </div>
+                            <div class="col text-right">
+                                <strong class="text-monospace">@Model.PayerId</strong>
+                            </div>
+                        </div>
+                    }
+                    <div class="row">
+                        <div class="col">
+                            <strong>Sale Id</strong>
+                        </div>
+                        <div class="col text-right">
+                            <strong class="text-monospace">@Model.SaleId</strong>
+                        </div>
                     </div>
-                    <div class="col text-right">
-                        <strong class="text-monospace">@Model.SaleId</strong>
-                    </div>
-                </div>
-            </td>
-        </tr>
-        <tr>
-            <td colspan="2" class="text-right">
-                <form action="/Settings/Order/MarkAsShipped/@Model.PaymentId" method="POST">
-                    <button type="button" class="btn btn-secondary">Cancel</button>
-                    <a href="@Model.SaleUrl" class="btn btn-outline-dark">View @Model.PaymentProvider Order</a>
-                    @Html.AntiForgeryToken()
-                    <button type="submit" class="btn btn-dark">Mark as Posted</button>
-                </form>
-            </td>
-        </tr>
+                </td>
+            </tr>
+            <tr>
+                <td colspan="2" class="text-right">
+                    <form action="/Settings/Order/MarkAsShipped/@Model.PaymentId" method="POST">
+                        <button type="button" class="btn btn-secondary">Cancel</button>
+                        <a href="@Model.SaleUrl" class="btn btn-outline-dark">View @Model.PaymentProvider Order</a>
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-dark">Mark as Posted</button>
+                    </form>
+                </td>
+            </tr>
+        }
     </table>
 </div>

@@ -331,6 +331,11 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 return new(null);
             }
             var order = await _orderRepository.GetOrderAsync(sessionId, cancellationToken);
+            if (order?.RedactedAtUtc != null)
+            {
+                _pending?.Forget(sessionId);
+                return new(null);
+            }
             if (_pending?.IsSession(sessionId) != true)
             {
                 return new(order?.Status);
@@ -368,10 +373,15 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             CancellationToken cancellationToken = default)
         {
             var emailConfig = (await _config.GetConfigAsync(cancellationToken)).Email;
+            var existing = await _orderRepository.GetOrderAsync(paymentId, cancellationToken);
+            if (existing == null || existing.RedactedAtUtc != null)
+            {
+                return new PaypalExecuteResponse { Status = "INVALID" };
+            }
             // A cancelled PayPal approval must not be executed after its use has been released.
             // Claim it before calling PayPal so cancellation cannot race execution.
             if (_orderRepository is IPromotionOrderRepository orders &&
-                (await orders.GetOrderAsync(paymentId, cancellationToken))?.PromotionReservationId != null &&
+                existing.PromotionReservationId != null &&
                 (paymentId.StartsWith("cs_", StringComparison.Ordinal) ||
                     !await orders.TryBeginPayPalExecutionAsync(paymentId, cancellationToken)))
             {

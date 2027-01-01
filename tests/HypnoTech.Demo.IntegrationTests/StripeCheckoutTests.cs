@@ -13,6 +13,7 @@ using HtmlAgilityPack;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Frontend.HostedServices;
 using HypnoTech.Ecommerce.Frontend.Services;
 using HypnoTech.Ecommerce.Frontend.Services.Interfaces;
@@ -145,7 +146,15 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             {
                 args = [.. args, "--Ecommerce:LogCheckoutMetrics=true"];
             }
+            var clock = new TestClock();
             using var host = Website.Program.CreateHostBuilder(args)
+                .ConfigureServices(services =>
+                {
+                    if (!saleEnabled)
+                    {
+                        services.AddOrderRetention(new() { Clock = clock, EnableWritesAfterPreview = true });
+                    }
+                })
                 .ConfigureWebHost(web => web.UseContentRoot(site).UseEnvironment(Environments.Development)
                     .ConfigureServices(services => services
                         .AddSingleton<ILogger<CheckoutMetrics>>(totals)
@@ -655,6 +664,8 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             }
             created.PaymentId = "cs_test_expired";
             await orders.SaveOrderAsync(created, token);
+            Assert.Equal(HttpStatusCode.BadRequest, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
+                id: created.PaymentId, status: "paid"));
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
                 id: created.PaymentId, status: "unpaid"));
             Assert.Equal("CANCELLED", (await orders.GetOrderAsync(created.PaymentId, token)).Status);
@@ -674,6 +685,26 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
             await orders.SaveOrderAsync(created, token);
             Assert.Equal(HttpStatusCode.OK, await NotifyAsync(client, totalPence, type: "checkout.session.expired",
                 id: created.PaymentId, status: "unpaid", early: true));
+            var retention = scope.ServiceProvider.GetService<OrderRetentionService>();
+            if (!saleEnabled)
+            {
+                Assert.NotNull(retention);
+                Assert.NotNull((await orders.GetOrderAsync("cs_test_expired", token)).CancelledAtUtc);
+                clock.Now = clock.Now.AddMonths(13);
+                var preview = await retention.PreviewAsync(token);
+                Assert.Equal(3, preview.CancelledOrdersDeleted);
+                Assert.Equal(1, preview.OrdersRedacted);
+                var applied = await retention.ApplyAsync(token);
+                Assert.Equal(0, applied.Errors);
+                Assert.Equal(1, applied.OrdersRedacted);
+                Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(returnUrl, token)).StatusCode);
+                Assert.Equal(2, Directory.GetFiles("TestEmails").Length);
+            }
+            else
+            {
+                Assert.Null(retention);
+                Assert.Null((await orders.GetOrderAsync("cs_test_expired", token)).CancelledAtUtc);
+            }
             await host.StopAsync(token);
             if (logMetrics)
             {
@@ -797,6 +828,12 @@ public sealed class StripeCheckoutTests(DemoMongoFixture mongo) : IClassFixture<
 
     private static string BaseUrl(IHost host) => host.Services.GetRequiredService<IServer>()
         .Features.Get<IServerAddressesFeature>().Addresses.Single();
+
+    private sealed class TestClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
 
     private sealed class MetricLog : ILogger<CheckoutMetrics>
     {

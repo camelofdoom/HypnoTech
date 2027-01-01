@@ -132,6 +132,19 @@ or `HypnoTech.Cms.MongoDb`. Besides keeping edit behavior server-side, this prev
 CMS controllers, editing concerns, and admin static assets from flowing into the public
 application. The two hosts may use different DAL or ORM implementations entirely.
 
+## Hosted services
+
+Each project keeps its workers in `HostedServices/`. The recurring jobs and
+one-off startup tasks are listed together here.
+
+| Service | When it runs | Responsibility |
+| --- | --- | --- |
+| [OrderRetentionWorker](../src/Ecommerce/HypnoTech.Ecommerce.Dal/HostedServices/OrderRetentionWorker.cs) | At startup and every 24 hours if `RunDaily` is enabled | [Preview or apply order retention](operations/order-retention.md) and report counts. |
+| [CheckoutMetrics](../src/Ecommerce/HypnoTech.Ecommerce.Frontend/HostedServices/CheckoutMetrics.cs) | Every 15 minutes and on graceful shutdown if checkout metrics are enabled | Log aggregate Stripe checkout counts. |
+| [NavBarCacheHostedService](../src/Frontend/HypnoTech.Frontend/HostedServices/NavBarCacheHostedService.cs) | At startup | Initialise the navigation cache. |
+| [HypnoTechDatabaseHostedService](../src/Persistence/HypnoTech.EntityFrameworkCore/HostedServices/HypnoTechDatabaseHostedService.cs) | At startup | Apply configured EF migrations and run enabled seeders in order. |
+| [DemoSeederHostedService](../examples/HypnoTech.Demo.Admin/HostedServices/DemoSeederHostedService.cs) | At startup in the MongoDB demo Admin when seeding is enabled | Populate the example site. |
+
 ## Frontend assets
 
 Authored JavaScript and SCSS live in the frontend-asset directories. Historical browser

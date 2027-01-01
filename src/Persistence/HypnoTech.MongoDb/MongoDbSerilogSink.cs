@@ -85,7 +85,7 @@ namespace HypnoTech.MongoDb
             }
             catch (Exception exception)
             {
-                SelfLog.WriteLine("Unable to write a log event to MongoDB: {0}", exception);
+                SelfLog.WriteLine("Unable to write a log event to MongoDB: {0}", exception.GetType().Name);
             }
         }
 

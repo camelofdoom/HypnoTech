@@ -427,6 +427,14 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                     b.Property<string>("PaymentId")
                         .HasColumnType("text");
 
+                    b.Property<string>("AssignmentGroup")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("DateTime")
                         .HasColumnType("timestamp with time zone");
 
@@ -447,13 +455,26 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<DateTime?>("RedactedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("RetentionHold")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
                     b.Property<string>("SaleId")
                         .HasColumnType("text");
 
                     b.Property<string>("SaleUrl")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("ShippedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("text");
 
                     b.Property<decimal>("SubTotal")
@@ -825,8 +846,17 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                             b1.Property<string>("Code")
                                 .HasColumnType("text");
 
+                            b1.Property<DateTime?>("AssignedAtUtc")
+                                .IsConcurrencyToken()
+                                .HasColumnType("timestamp with time zone");
+
                             b1.Property<string>("AssignedTo")
+                                .IsConcurrencyToken()
                                 .HasColumnType("text");
+
+                            b1.Property<string>("AssignmentGroup")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)");
 
                             b1.HasKey("DownloadCodeCollectionId", "Code");
 
@@ -1045,8 +1075,7 @@ namespace HypnoTech.Demo.Admin.Persistence.PostgreSql.Migrations
                                 .HasForeignKey("OrderPaymentId");
                         });
 
-                    b.Navigation("Address")
-                        .IsRequired();
+                    b.Navigation("Address");
 
                     b.Navigation("DeliveryDiscount");
 

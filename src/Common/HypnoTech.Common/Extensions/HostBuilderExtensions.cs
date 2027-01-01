@@ -28,6 +28,7 @@ namespace HypnoTech.Common.Extensions
                 config.ReadFrom.Configuration(context.Configuration)
                     .MinimumLevel.Debug()
                     .MinimumLevel.Override("Microsoft", LogEventLevel.Information)
+                    .Filter.ExcludeSensitiveRequests()
                     .Enrich.With()
                     .WriteTo.Console();
 

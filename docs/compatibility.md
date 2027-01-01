@@ -57,6 +57,25 @@ historic `Mongo:Server` plus `Mongo:Port` configuration remains the connection-s
 source for compatibility. The repository implementations and MongoDB Serilog sink use
 the same resolution rule.
 
+## Upgrading to the v1.4 development branch
+
+Rebuild consumers and update any direct references to these public types.
+The old namespaces have no forwarding aliases.
+
+| Type or usage | Previous namespace | New namespace |
+| --- | --- | --- |
+| `CheckoutMetrics` and its logger category prefix | `HypnoTech.Ecommerce.Frontend.Services` | `HypnoTech.Ecommerce.Frontend.HostedServices` |
+| `IFlashMessage`, `FlashTagHelper` and the `AddFlashMessage()` extension | `Vereyon.Web` | `HypnoTech.Cms.FlashMessages` |
+
+Keep the existing `Services` import where other checkout services still use it.
+Update log filters to the [new category](frontend-integration.md#optional-server-side-stripe-checkout-counts).
+HypnoTech implements flash messages locally. No Vereyon package is required.
+The demo persistence types now use their provider folders as namespace suffixes.
+
+Apply the [order retention migration](operations/order-retention.md) for EF hosts.
+Retention is opt-in. See the [hosted service index](architecture.md#hosted-services)
+for startup tasks and recurring jobs.
+
 ## Upgrading from 1.3.0 to 1.3.1
 
 Update all HypnoTech references together. [1.3.1](releases/v1.3.1.md) keeps the

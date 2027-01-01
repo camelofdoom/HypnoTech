@@ -164,7 +164,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                     replaced = true;
                     session = await sessions.ExpireAsync(order.PaymentId, cancellationToken: cancellationToken);
                 }
-                if (session?.Id != order.PaymentId || session.Status != "expired")
+                if (session?.Id != order.PaymentId || session.Status != "expired" || session.PaymentStatus != "unpaid")
                 {
                     return StripeCreateResponse.Invalid(unavailable);
                 }
@@ -176,7 +176,7 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             }
 
             // Use the same idempotent release as the signed expiry webhook, which can arrive first.
-            if (await orders.TryCancelOrderAsync(order.PaymentId, cancellationToken))
+            if (await CancelVerifiedAsync(order.PaymentId, cancellationToken))
             {
                 _metrics?.Count(config.IsProduction, replaced ? CheckoutMetrics.Outcome.ClosedEarly : CheckoutMetrics.Outcome.Expired);
             }
@@ -221,7 +221,11 @@ namespace HypnoTech.Ecommerce.Frontend.Services
             }
             if (notification.Type is "checkout.session.expired" or "checkout.session.async_payment_failed")
             {
-                if (await orders.TryCancelOrderAsync(session.Id, cancellationToken))
+                if (session.PaymentStatus != "unpaid")
+                {
+                    return new(false);
+                }
+                if (await CancelVerifiedAsync(session.Id, cancellationToken))
                 {
                     // A changed basket may trigger an early expiry webhook before ResumePaymentAsync returns.
                     var outcome = notification.Type == "checkout.session.async_payment_failed"
@@ -254,6 +258,11 @@ namespace HypnoTech.Ecommerce.Frontend.Services
                 EmailAddress = session.CustomerDetails?.Email ?? session.CustomerEmail
             });
         }
+
+        private Task<bool> CancelVerifiedAsync(string paymentId, CancellationToken cancellationToken) =>
+            orders is IVerifiedCancellationRepository verified
+                ? verified.TryCancelVerifiedAsync(paymentId, cancellationToken)
+                : orders.TryCancelOrderAsync(paymentId, cancellationToken);
 
         private static StripeCreateResponse Success(Session session, StripeConfig config, Order order) =>
             new StripeCreateResponse

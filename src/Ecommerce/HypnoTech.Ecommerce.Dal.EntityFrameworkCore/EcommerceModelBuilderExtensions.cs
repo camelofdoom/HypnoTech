@@ -102,7 +102,13 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 entity.Property(order => order.Total).HasPrecision(18, 2);
                 entity.Property(order => order.SubTotal).HasPrecision(18, 2);
                 entity.OwnsOne(order => order.Address);
-                entity.Navigation(order => order.Address).IsRequired();
+                entity.Navigation(order => order.Address).IsRequired(false);
+                entity.Property(order => order.AssignmentGroup).HasMaxLength(32);
+                entity.Property(order => order.RetentionHold).IsConcurrencyToken();
+                entity.Property(order => order.Status).IsConcurrencyToken();
+                entity.Property(order => order.RedactedAtUtc).IsConcurrencyToken();
+                entity.Property(order => order.ShippedAtUtc).IsConcurrencyToken();
+                entity.Property(order => order.CancelledAtUtc).IsConcurrencyToken();
                 var items = entity.OwnsMany(order => order.Items);
                 items.ToTable("orders_Items");
                 items.Property<int>("PersistenceId").ValueGeneratedOnAdd();
@@ -127,6 +133,9 @@ namespace HypnoTech.Ecommerce.Dal.EntityFrameworkCore
                 codes.ToTable("downloadcodes_Codes");
                 codes.HasKey("DownloadCodeCollectionId", nameof(DownloadCode.Code));
                 codes.Ignore(code => code.Assigned);
+                codes.Property(code => code.AssignmentGroup).HasMaxLength(32);
+                codes.Property(code => code.AssignedAtUtc).IsConcurrencyToken();
+                codes.Property(code => code.AssignedTo).IsConcurrencyToken();
             });
             return modelBuilder;
         }

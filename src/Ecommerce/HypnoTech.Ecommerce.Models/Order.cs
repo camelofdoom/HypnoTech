@@ -7,6 +7,21 @@ namespace HypnoTech.Ecommerce.Models
 {
     public class Order
     {
+        [System.Text.Json.Serialization.JsonIgnore]
+        public DateTime? ShippedAtUtc { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public DateTime? CancelledAtUtc { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public DateTime? RedactedAtUtc { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool? RetentionHold { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string AssignmentGroup { get; set; }
+
         public DateTime DateTime { get; set; }
 
         public string PaymentId { get; set; }

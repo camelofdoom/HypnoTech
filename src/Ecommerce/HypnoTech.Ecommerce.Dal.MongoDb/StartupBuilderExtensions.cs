@@ -93,6 +93,8 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
 
             BsonClassMapRegistration.RegisterIfNeeded<DownloadCode>(cm =>
             {
+                cm.MapMember(c => c.AssignedAtUtc).SetElementName("assignedAtUtc").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.AssignmentGroup).SetElementName("assignmentGroup").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.Code).SetElementName("code");
                 cm.MapMember(c => c.AssignedTo).SetElementName("assignedto");
             });
@@ -107,6 +109,11 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb
 
             BsonClassMapRegistration.RegisterIfNeeded<Order>(cm =>
             {
+                cm.MapMember(c => c.ShippedAtUtc).SetElementName("shippedAtUtc").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.CancelledAtUtc).SetElementName("cancelledAtUtc").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.RedactedAtUtc).SetElementName("redactedAtUtc").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.RetentionHold).SetElementName("retentionHold").SetIgnoreIfNull(true);
+                cm.MapMember(c => c.AssignmentGroup).SetElementName("assignmentGroup").SetIgnoreIfNull(true);
                 cm.MapMember(c => c.DateTime).SetElementName("createdDate").SetSerializer(new DateTimeSerializer(BsonType.DateTime));
                 cm.MapMember(c => c.PaymentId).SetElementName("paymentId");
                 cm.MapMember(c => c.PromotionReservationId).SetElementName("promotionReservationId").SetIgnoreIfNull(true);

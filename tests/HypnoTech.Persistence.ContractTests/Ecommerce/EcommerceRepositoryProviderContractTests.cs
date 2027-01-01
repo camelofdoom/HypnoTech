@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using HypnoTech.Common.Dtos.Requests;
 using HypnoTech.Common.Models.Settings;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.Ecommerce.Models.Basket;
 using Xunit;
@@ -631,6 +632,152 @@ public abstract class EcommerceRepositoryProviderContractTests
                 context.MerchCategoryTypeRepository.GetTypesAsync(cancelled.Token));
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 context.PromotionRepository.GetPromotionsAsync(cancelled.Token));
+        });
+    }
+
+    private sealed class RetentionClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 11, 7, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public async Task Retention_previews_honour_holds_and_preserve_sales_and_issued_codes()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            await context.SeedCountriesAsync([new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
+            var clock = new RetentionClock();
+            var options = new OrderRetentionOptions { Clock = clock, BatchSize = 1 };
+            var orders = context.OrdersWith(options);
+            var codes = context.CodesWith(options);
+            var preview = new OrderRetentionService(context.Retention, options);
+            var service = new OrderRetentionService(context.Retention, options with { EnableWritesAfterPreview = true });
+            var collection = new DownloadCodeCollection
+            {
+                Name = "Print", Codes = [new() { Code = "A" }, new() { Code = "B" },
+                    new() { Code = "C", AssignedTo = "legacy@example.test" }]
+            };
+            await codes.AddCodeCollectionAsync(collection, token);
+            await codes.AssignDownloadCodeAsync(collection.Id, "manual@example.test", token);
+            var order = CreateOrder("cs_test_paid");
+            order.DownloadCodeIds = [collection.Id];
+            order.Address.Name = "Example";
+            order.Items.Add(new OrderItem { Item = "Print", Quantity = 1, RowPrice = 12 });
+            order.SubTotal = 12;
+            order.Postage = 3;
+            order.Total = 15;
+            await orders.SaveOrderAsync(order, token);
+            var paid = await orders.CompleteOrderAsync(new PaymentCompletion
+            {
+                PaymentId = order.PaymentId, PayerId = "payer", SaleId = "sale",
+                EmailAddress = "buyer@example.test", SaleUrl = "https://example.test/"
+            }, token);
+            await codes.AssignDownloadCodesAsync(paid, token);
+            var shipped = await orders.MarkAsShippedAsync(order.PaymentId, token);
+            Assert.Equal(clock.Now.UtcDateTime, shipped.ShippedAtUtc);
+            clock.Now = clock.Now.AddMonths(12).AddSeconds(-1);
+            Assert.Equal(0, (await preview.PreviewAsync(token)).OrdersRedacted);
+            Assert.Null(await orders.MarkAsShippedAsync(order.PaymentId, token));
+            clock.Now = clock.Now.AddSeconds(1);
+            var expected = await preview.PreviewAsync(token);
+            Assert.True(expected.Preview);
+            Assert.Equal(1, expected.UnknownDate);
+            Assert.Equal(1, expected.OrdersRedacted);
+            Assert.Equal(2, expected.RecipientsCleared);
+            Assert.Equal("Example", (await orders.GetOrderAsync(order.PaymentId, token)).Address.Name);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => preview.ApplyAsync(token));
+
+            Assert.True(await service.SetHoldAsync(order.PaymentId, true, token));
+            Assert.False(await context.Retention.RedactAsync(shipped, clock.Now.UtcDateTime, token));
+            var held = await service.ApplyAsync(token);
+            Assert.Equal(1, held.Held);
+            Assert.Equal(1, held.RecipientsCleared);
+            Assert.Contains((await codes.GetDownloadCodeCollectionAsync(collection.Id, token)).Codes,
+                c => c.AssignedTo == "buyer@example.test");
+            Assert.True(await service.SetHoldAsync(order.PaymentId, false, token));
+            var result = await service.ApplyAsync(token);
+            Assert.Equal(0, result.Errors);
+            Assert.Equal(1, result.OrdersRedacted);
+            Assert.Equal(1, result.RecipientsCleared);
+            var sale = await orders.GetOrderAsync(order.PaymentId, token);
+            Assert.Null(sale.Address);
+            Assert.Null(sale.EmailAddress);
+            Assert.Null(sale.SaleUrl);
+            Assert.Null(sale.PayerId);
+            Assert.Null(sale.SaleId);
+            Assert.Null(sale.DownloadCodeIds);
+            Assert.Equal(15, sale.Total);
+            Assert.Equal(3, sale.Postage);
+            Assert.Equal(12, Assert.Single(sale.Items).RowPrice);
+            var issued = await codes.GetDownloadCodeCollectionAsync(collection.Id, token);
+            Assert.Equal(3, issued.AssignedCodes);
+            Assert.Equal(2, issued.Codes.Count(c => c.AssignedTo == DownloadCode.RemovedRecipient));
+            Assert.Empty(await context.DownloadCodeRepository.AssignDownloadCodeAsync(collection.Id, "new@example.test", token));
+            var repeated = await service.ApplyAsync(token);
+            Assert.Equal(0, repeated.RecipientsCleared + repeated.OrdersRedacted + repeated.SalesDeleted + repeated.Errors);
+            var disposal = new OrderRetentionService(context.Retention, options with
+            {
+                EnableWritesAfterPreview = true, AccountingDeadlineUtc = saleDate => saleDate.AddYears(7)
+            });
+            Assert.Equal(0, (await disposal.ApplyAsync(token)).SalesDeleted);
+            clock.Now = clock.Now.AddYears(7);
+            Assert.Equal(1, (await disposal.ApplyAsync(token)).SalesDeleted);
+            Assert.Null(await orders.GetOrderAsync(order.PaymentId, token));
+        });
+    }
+
+    [Fact]
+    public async Task Only_verified_unpaid_cancellations_expire_and_legacy_dates_are_never_guessed()
+    {
+        await ForEachContextAsync(async context =>
+        {
+            var token = TestContext.Current.CancellationToken;
+            await context.SeedCountriesAsync([new Country { Code = "GB", DisplayText = "United Kingdom", Region = "UK" }], token);
+            var clock = new RetentionClock();
+            var options = new OrderRetentionOptions { Clock = clock, BatchSize = 2, EnableWritesAfterPreview = true };
+            var orders = context.OrdersWith(options);
+            var service = new OrderRetentionService(context.Retention, options);
+            foreach (var id in new[] { "cs_expired", "cs_paid", "cs_open", "legacy", "cs_unverified", "PAY-unpaid" })
+            {
+                await orders.SaveOrderAsync(CreateOrder(id), token);
+            }
+
+            await orders.CompleteOrderAsync(new PaymentCompletion { PaymentId = "cs_paid" }, token);
+            await orders.CancelOrderAsync("cs_unverified", token);
+            await orders.CancelOrderAsync("PAY-unpaid", token);
+            await context.OrderRepository.CompleteOrderAsync(new PaymentCompletion { PaymentId = "legacy" }, token);
+            await context.OrderRepository.MarkAsShippedAsync("legacy", token);
+            var verified = Assert.IsAssignableFrom<IVerifiedCancellationRepository>(orders);
+            var offer = LimitedOffer("Scheduled");
+            Assert.Null(await context.PromotionRepository.SavePromotionAsync(offer, token));
+            var reservations = Assert.IsAssignableFrom<IPromotionOrderRepository>(orders);
+            Assert.True(await reservations.TryReservePromotionsAsync("reserved", [offer.Id], token));
+            var unsettled = CreateOrder("cs_unsettled");
+            unsettled.PromotionReservationId = "reserved";
+            unsettled.Status = "CANCELLED";
+            unsettled.CancelledAtUtc = clock.Now.UtcDateTime;
+            await orders.SaveOrderAsync(unsettled, token);
+            Assert.True(await verified.TryCancelVerifiedAsync("cs_expired", token));
+            clock.Now = clock.Now.AddDays(30).AddSeconds(-1);
+            Assert.False(await verified.TryCancelVerifiedAsync("cs_expired", token));
+            Assert.Equal(0, (await service.ApplyAsync(token)).CancelledOrdersDeleted);
+            clock.Now = clock.Now.AddSeconds(1);
+            var preview = await service.PreviewAsync(token);
+            Assert.Equal(3, preview.UnknownDate);
+            Assert.Equal(3, preview.NeedsReview);
+            Assert.Equal(1, preview.CancelledOrdersDeleted);
+            Assert.NotNull(await orders.GetOrderAsync("cs_expired", token));
+            Assert.Equal(1, (await service.ApplyAsync(token)).CancelledOrdersDeleted);
+            Assert.Null(await orders.GetOrderAsync("cs_expired", token));
+            Assert.NotNull(await orders.GetOrderAsync("cs_unsettled", token));
+            await reservations.ReleasePromotionsAsync("reserved", token);
+            Assert.Equal(1, (await service.ApplyAsync(token)).CancelledOrdersDeleted);
+            Assert.Equal(0, (await service.ApplyAsync(token)).CancelledOrdersDeleted);
+            using var cancelled = new CancellationTokenSource();
+            cancelled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ApplyAsync(cancelled.Token));
         });
     }
 

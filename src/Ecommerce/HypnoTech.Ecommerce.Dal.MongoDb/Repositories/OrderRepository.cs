@@ -1,24 +1,30 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using HypnoTech.Common.Dal.Repositories;
 using HypnoTech.Common.Dtos.Requests;
 using HypnoTech.Common.Dtos.Responses;
 using HypnoTech.Ecommerce.Dal.Repositories;
+using HypnoTech.Ecommerce.Dal.Retention;
 using HypnoTech.Ecommerce.Models;
 using HypnoTech.MongoDb;
 using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using MongoDB.Driver;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
 {
-    public class OrderRepository : BaseMongoRepository, IPromotionOrderRepository
+    public class OrderRepository : BaseMongoRepository, IPromotionOrderRepository, IVerifiedCancellationRepository
     {
         private readonly ICountryRepository _countryRepository;
+
+        private readonly OrderRetentionOptions _retention;
+
+        public OrderRepository(IOptions<MongoOptions> config, ICountryRepository countries, OrderRetentionOptions retention)
+            : this(config, countries) => _retention = retention;
 
         public OrderRepository(IOptions<MongoOptions> config, ICountryRepository countryRepository) : base(config, "orders")
         {
@@ -115,6 +121,10 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
                 .Set("saleId", completion.SaleId)
                 .Set("saleUrl", completion.SaleUrl)
                 .Set("emailAddress", completion.EmailAddress);
+            if (_retention != null)
+            {
+                update = update.Set("assignmentGroup", Guid.NewGuid().ToString("N"));
+            }
             var pending = Builders<BsonDocument>.Filter.Eq("paymentId", completion.PaymentId) &
                 Builders<BsonDocument>.Filter.In("status", new[] { "CREATED", "EXECUTING" });
             var document = await Collection.FindOneAndUpdateAsync(
@@ -133,10 +143,21 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
         public Task CancelOrderAsync(string paymentId, CancellationToken cancellationToken = default) =>
             TryCancelOrderAsync(paymentId, cancellationToken);
 
-        public async Task<bool> TryCancelOrderAsync(string paymentId, CancellationToken cancellationToken = default)
+        public Task<bool> TryCancelOrderAsync(string paymentId, CancellationToken cancellationToken = default) =>
+            CancelAsync(paymentId, null, cancellationToken);
+
+        public Task<bool> TryCancelVerifiedAsync(string paymentId, CancellationToken cancellationToken = default) =>
+            CancelAsync(paymentId, _retention?.Clock.GetUtcNow().UtcDateTime, cancellationToken);
+
+        private async Task<bool> CancelAsync(string paymentId, System.DateTime? verifiedAt, CancellationToken cancellationToken)
         {
+            var update = Builders<BsonDocument>.Update.Set("status", "CANCELLED");
+            if (verifiedAt.HasValue)
+            {
+                update = update.Set("cancelledAtUtc", verifiedAt.Value);
+            }
             var document = await Collection.FindOneAndUpdateAsync(
-                CreatedOrder(paymentId), Builders<BsonDocument>.Update.Set("status", "CANCELLED"),
+                CreatedOrder(paymentId), update,
                 cancellationToken: cancellationToken);
             if (document != null && document.TryGetValue("promotionReservationId", out var id))
             {
@@ -174,15 +195,16 @@ namespace HypnoTech.Ecommerce.Dal.MongoDb.Repositories
 
         public async Task<Order> MarkAsShippedAsync(string paymentId, CancellationToken cancellationToken = default)
         {
-            var order = await GetOneAsync<Order>(
-                new BsonDocument("paymentId", paymentId),
-                cancellationToken);
-            order.Status = "SHIPPED";
-            await Collection.ReplaceOneAsync(
-                new BsonDocument("paymentId", paymentId),
-                order.ToBsonDocument(),
-                cancellationToken: cancellationToken);
-            return order;
+            var now = _retention?.Clock.GetUtcNow().UtcDateTime;
+            var update = Builders<BsonDocument>.Update.Set("status", "SHIPPED");
+            if (now.HasValue)
+            {
+                update = update.Set("shippedAtUtc", now.Value);
+            }
+            var document = await Collection.FindOneAndUpdateAsync(
+                new BsonDocument { { "paymentId", paymentId }, { "status", "COMPLETE" } }, update,
+                new FindOneAndUpdateOptions<BsonDocument> { ReturnDocument = ReturnDocument.After }, cancellationToken);
+            return document == null ? null : BsonSerializer.Deserialize<Order>(document);
         }
     }
 }
